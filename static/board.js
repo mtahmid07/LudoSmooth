@@ -33,6 +33,16 @@ const LudoBoard = (() => {
     return [x + 0.5, y + 0.5];
   }
 
+  // Quarter turns (clockwise) that bring each colour's yard to the bottom left.
+  const TURNS = { red: 3, green: 2, yellow: 1, blue: 0 };
+  function rotate([x, y], turns) {
+    for (let i = 0; i < turns; i++) [x, y] = [15 - y, x];
+    return [x, y];
+  }
+  /** Screen corner (tl, tr, br, bl) of a colour's yard, as seen by `viewer`. */
+  const corner = (color, viewer) =>
+    ["tl", "tr", "br", "bl"][(Object.keys(TURNS).indexOf(color) + TURNS[viewer]) % 4];
+
   function el(parent, tag, attrs, text) {
     const node = document.createElementNS(NS, tag);
     for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
@@ -43,11 +53,14 @@ const LudoBoard = (() => {
 
   function create(svg, onPick) {
     svg.textContent = "";
+    let turns = 0;
+    const base = el(svg, "g", {});          // the printed board; rotated per viewer
+    const stars = [];
     const rect = (x, y, w, h, fill, extra = {}) =>
-      el(svg, "rect", { x, y, width: w, height: h, fill, stroke: "#39405f", "stroke-width": 0.035, ...extra });
-    const star = (cx, cy, fill) => el(svg, "text", {
+      el(base, "rect", { x, y, width: w, height: h, fill, stroke: "#39405f", "stroke-width": 0.035, ...extra });
+    const star = (cx, cy, fill) => stars.push([cx, cy, el(base, "text", {
       x: cx, y: cy + 0.02, "font-size": 0.85, "text-anchor": "middle", "dominant-baseline": "central", fill,
-    }, "★");
+    }, "★")]);
 
     TRACK.forEach(([x, y], i) => {
       const owner = Object.keys(START).find((c) => START[c] === i);
@@ -62,19 +75,19 @@ const LudoBoard = (() => {
       rect(x, y, 6, 6, FILL[color]);
       rect(x + 0.8, y + 0.8, 4.4, 4.4, "#fff", { rx: 0.5 });
       for (const [sx, sy] of YARD_SPOTS) {
-        el(svg, "circle", { cx: x + sx, cy: y + sy, r: 0.62, fill: FILL[color], opacity: 0.25 });
+        el(base, "circle", { cx: x + sx, cy: y + sy, r: 0.62, fill: FILL[color], opacity: 0.25 });
       }
-      names[color] = el(svg, "text", {
+      names[color] = el(svg, "text", {          // not rotated, so it stays upright
         x: x + 3, y: y + (y ? 5.6 : 0.42), "font-size": 0.52, "font-weight": 700,
         "text-anchor": "middle", "dominant-baseline": "central", fill: color === "yellow" ? "#2b2100" : "#fff",
       });
     }
     const centre = { red: "6,6 7.5,7.5 6,9", green: "6,6 9,6 7.5,7.5", yellow: "9,6 9,9 7.5,7.5", blue: "6,9 7.5,7.5 9,9" };
     for (const [color, points] of Object.entries(centre)) {
-      el(svg, "polygon", { points, fill: FILL[color], stroke: "#fff", "stroke-width": 0.05 });
+      el(base, "polygon", { points, fill: FILL[color], stroke: "#fff", "stroke-width": 0.05 });
     }
 
-    const blockLayer = el(svg, "g", {});
+    const blockLayer = el(base, "g", {});
     const layer = el(svg, "g", {});
 
     /** OG Mode: outline every square where one colour has two or more tokens. */
@@ -124,7 +137,8 @@ const LudoBoard = (() => {
         tokens[color].forEach((t, i) => {
           if (!positions[color]) { t.g.style.display = "none"; return; }
           t.g.style.display = "";
-          const p = point(color, i, positions[color][i]);
+          const p = rotate(point(color, i, positions[color][i]), turns);
+          t.g.dataset.progress = positions[color][i];
           const key = p.join(",");
           if (!stacks.has(key)) stacks.set(key, []);
           stacks.get(key).push({ t, color, i, p });
@@ -159,12 +173,25 @@ const LudoBoard = (() => {
       }
     }
 
+    /** Turn the board so this colour's yard is nearest the player. */
+    function setView(viewer) {
+      turns = TURNS[viewer];
+      base.setAttribute("transform", `rotate(${turns * 90} 7.5 7.5)`);
+      for (const [x, y, node] of stars) node.setAttribute("transform", `rotate(${-turns * 90} ${x} ${y})`);
+      for (const [color, node] of Object.entries(names)) {
+        const [ox, oy] = YARD_ORIGIN[color];
+        const [cx, cy] = rotate([ox + 3, oy + 3], turns);
+        node.setAttribute("x", cx);
+        node.setAttribute("y", cy < 7.5 ? cy - 2.58 : cy + 2.6);
+      }
+    }
+
     function labels(byColor) {
       for (const [color, node] of Object.entries(names)) node.textContent = byColor[color] || "";
     }
     const setReturning = (color, i, on) => tokens[color][i].g.classList.toggle("back", on);
-    return { draw, labels, setReturning };
+    return { draw, labels, setReturning, setView };
   }
 
-  return { create, point, TRACK };
+  return { create, point, corner, TRACK };
 })();

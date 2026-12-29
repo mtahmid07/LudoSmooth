@@ -163,9 +163,12 @@
     const animate = !document.hidden && queue.length < 3 && !fresh;
 
     renderPlayers();
+    if (!$("die").closest(".seat")) placeDie(game.turn);
     for (const ev of msg.events) {
       if (ev.type === "roll") {
+        placeDie(ev.color);
         $("die").classList.remove("ready");
+        $("die").disabled = true;
         paint();
         if (animate) await tumble(ev.value); else face(ev.value);
         setText("turnText", `${nameOf(ev.color)} rolled ${ev.value}`);
@@ -203,6 +206,10 @@
       }
     }
     shown = copy(game.tokens);
+    // Let everyone read the number before the dice travels to the next player.
+    const roller = msg.events.find((e) => e.type === "roll" || e.type === "move");
+    if (animate && roller && roller.color !== game.turn && game.phase === "roll" &&
+        !msg.events.some((e) => e.type === "nomove" || e.type === "forfeit")) await sleep(500);
     render();
     document.body.dataset.version = msg.version;   // lets tests wait for the screen
   }
@@ -337,28 +344,52 @@
     await sleep(150);
   }
 
+  const seats = {};            // one persistent panel per screen corner
+  for (const corner of ["tl", "tr", "bl", "br"]) {
+    const li = document.createElement("li");
+    const who = document.createElement("div"), name = document.createElement("span");
+    const tag = document.createElement("span"), dock = document.createElement("div");
+    who.className = "who"; name.className = "pname"; tag.className = "tag"; dock.className = "dock";
+    who.append(name, tag);
+    li.append(dock, who);
+    li.dataset.corner = corner;
+    li.className = "seat empty";
+    $("players").append(li);
+    seats[corner] = { li, name, tag, dock };
+  }
+
   function renderPlayers() {
-    const room = state.room, game = room.game;
+    const room = state.room, game = room.game, viewer = me().color;
     setText("gameCode", room.code);
     $("ogBadge").hidden = !game.og;
-    $("players").replaceChildren(...game.colors.map((color) => {
-      const p = playerOf(color);
-      const li = document.createElement("li");
-      li.className = "c-" + color + (game.turn === color && game.phase !== "over" ? " active" : "");
-      const name = document.createElement("span");
-      name.className = "pname";
-      name.textContent = nameOf(color) + (p && p.id === state.you ? " (you)" : "");
-      const tag = document.createElement("span");
-      tag.className = "tag";
+    board.setView(viewer);
+    const used = new Set();
+    for (const color of game.colors) {
+      const p = playerOf(color), corner = LudoBoard.corner(color, viewer), seat = seats[corner];
+      used.add(corner);
+      seat.li.className = `seat c-${color}` + (seat.dock.contains($("die")) && game.phase !== "over" ? " active" : "");
+      seat.li.dataset.color = color;
+      seat.name.textContent = nameOf(color) + (p && p.id === state.you ? " (you)" : "");
+      seat.tag.className = "tag";
       const place = game.ranking.indexOf(color);
-      if (p && p.left) { tag.textContent = "left"; tag.classList.add("bad"); }
-      else if (p && !p.connected) { tag.textContent = "offline"; tag.classList.add("bad"); }
-      else if (place >= 0) tag.textContent = ["1st 🏆", "2nd", "3rd", "4th"][place];
-      else tag.textContent = `${game.tokens[color].filter((t) => t === 56).length}/4 home`;
-      li.append(name, tag);
-      return li;
-    }));
+      if (p && p.left) { seat.tag.textContent = "left"; seat.tag.classList.add("bad"); }
+      else if (p && !p.connected) { seat.tag.textContent = "offline"; seat.tag.classList.add("bad"); }
+      else if (place >= 0) seat.tag.textContent = ["1st 🏆", "2nd", "3rd", "4th"][place];
+      else seat.tag.textContent = `${game.tokens[color].filter((t) => t === 56).length}/4 home`;
+    }
+    for (const [corner, seat] of Object.entries(seats)) {
+      if (!used.has(corner)) { seat.li.className = "seat empty"; delete seat.li.dataset.color; }
+    }
     board.labels(Object.fromEntries(game.colors.map((c) => [c, nameOf(c)])));
+  }
+
+  /** Move the dice to this colour's seat and light that seat up. */
+  function placeDie(color) {
+    const die = $("die"), seat = seats[LudoBoard.corner(color, me().color)];
+    if (die.parentNode !== seat.dock) seat.dock.append(die);
+    die.classList.remove("c-red", "c-green", "c-yellow", "c-blue");
+    die.classList.add("c-" + color);
+    for (const s of Object.values(seats)) s.li.classList.toggle("active", s === seat && state.room.game.phase !== "over");
   }
 
   function renderGame() {
@@ -373,7 +404,7 @@
     die.disabled = !(myTurn && game.phase === "roll");
     die.classList.toggle("ready", !die.disabled);
     $("controls").className = "controls c-" + game.turn;
-    die.className = die.className.replace(/c-\w+/g, "").trim() + " c-" + game.turn;
+    placeDie(game.turn);
 
     const who = nameOf(game.turn);
     setText("turnText", over ? "Game over" : myTurn ? `Your turn (${cap(mine.color)})` : `${who}'s turn`);

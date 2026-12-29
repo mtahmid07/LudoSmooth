@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-30
+### Changed
+- Each player sees the board turned so their own court is at the bottom left.
+- Every player has a panel beside their court, and a smaller dice moves to whoever is playing.
+
 ## [1.2.0] - 2026-12-30
 ### Removed
 - The optional classic blockade. Classic games have no blocks; use OG Mode for blocks.

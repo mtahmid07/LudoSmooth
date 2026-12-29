@@ -44,7 +44,7 @@ def positions(page):
     return page.eval_on_selector_all(
         "#board .token",
         "els => els.filter(e => e.style.display !== 'none')"
-        ".map(e => e.dataset.color + e.dataset.index + '@' + e.style.transform).sort()",
+        ".map(e => e.dataset.color + e.dataset.index + '@' + e.dataset.progress).sort()",
     )
 
 
@@ -274,7 +274,8 @@ def test_phone_tap_on_pair_after_rolling_a_six(server, monkeypatch):
         expect(a.locator(".token.movable")).to_have_count(4)
         box = a.locator("#board").bounding_box()
         unit = box["width"] / 15
-        a.touchscreen.tap(box["x"] + 3.5 * unit, box["y"] + 6.5 * unit)
+        # A is red, so the board is turned: progress 2 is at grid (6, 11)
+        a.touchscreen.tap(box["x"] + 6.5 * unit, box["y"] + 11.5 * unit)
         expect(a.locator("#pickPair")).to_have_text("Move both together (3 each)")
         a.locator("#pickPair").tap()
         expect(a.locator("#turnText")).to_have_text("Your turn (Red)")
@@ -283,8 +284,57 @@ def test_phone_tap_on_pair_after_rolling_a_six(server, monkeypatch):
         browser.close()
 
 
-def test_connection_drop_recovers_without_reload(server):
+CHECK_VIEW = """() => {
+  const mine = document.querySelector('.seat .pname') && [...document.querySelectorAll('.seat')]
+    .find(s => s.textContent.includes('(you)'));
+  const color = mine.dataset.color, b = document.querySelector('#board').getBoundingClientRect();
+  const yard = [...document.querySelectorAll(`#board .token[data-color="${color}"]`)].map(t => t.getBoundingClientRect());
+  return {corner: mine.dataset.corner,
+          yardBottomLeft: yard.every(r => r.x < b.x + b.width / 2 && r.y > b.y + b.height / 2),
+          dieSeat: document.querySelector('#die').closest('.seat').dataset.color};
+}"""
+
+
+@pytest.mark.parametrize("device", list(DEVICES))
+def test_own_court_is_near_and_dice_follows_the_turn(server, device):
     url, _ = server
+    SHOTS.mkdir(exist_ok=True)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        pages = [browser.new_context(**DEVICES[device]).new_page() for _ in range(4)]
+        host = pages[0]
+        host.goto(url)
+        host.fill("#name", "Rafi")
+        host.click("#create")
+        expect(host.locator("#lobby")).to_be_visible()
+        link = host.input_value("#invite")
+        for page, name in zip(pages[1:], ("Nila", "Sam", "Tanim")):
+            page.goto(link)
+            page.fill("#name", name)
+            page.click("#joinInvite")
+            page.click("#readyBtn")
+        host.click("#startBtn")
+        room = hub.rooms[link.split("room=")[1]]
+        for page in pages:
+            expect(page.locator("#board")).to_be_visible()
+        for turn in room.game.colors:
+            room.game.turn = turn
+            for n, page in enumerate(pages):
+                page.reload()
+                expect(page.locator(f'.seat[data-color="{turn}"] #die')).to_be_visible()
+                view = page.evaluate(CHECK_VIEW)
+                assert view == {"corner": "bl", "yardBottomLeft": True, "dieSeat": turn}, (n, view)
+                box = page.locator("#die").bounding_box()
+                size = DEVICES[device]["viewport"]
+                assert box["y"] + box["height"] <= size["height"] and box["x"] >= 0
+                assert overflow(page) <= 0
+        host.screenshot(path=SHOTS / f"08-view-{device}.png")
+        browser.close()
+
+
+def test_connection_drop_recovers_without_reload(server, monkeypatch):
+    url, _ = server
+    monkeypatch.setattr("app.rooms.secrets.randbelow", lambda n: 0)   # a 1 passes the turn
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         a = browser.new_context().new_page()

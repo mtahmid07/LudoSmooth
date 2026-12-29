@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#141a33">
   <title>Ludo with Friends</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
-  <link rel="stylesheet" href="/static/style.css?v=1.2.0">
+  <link rel="stylesheet" href="/static/style.css?v=1.3.0">
 </head>
 <body>
   <div id="banner" class="banner" hidden role="status"></div>
@@ -102,21 +102,17 @@
     </header>
     <div class="table">
       <div class="board-wrap"><svg id="board" viewBox="0 0 15 15" aria-label="Ludo board"></svg></div>
-      <aside class="side">
-        <ul id="players" class="players"></ul>
-        <div class="controls" id="controls">
-          <button id="die" class="die" aria-label="Roll the dice"></button>
-          <div class="info">
-            <div id="turnText" class="turn"></div>
-            <div id="hint" class="muted"></div>
-            <div class="row">
-              <button id="nudge" class="btn small" hidden>Play turn for them</button>
-              <button id="results" class="btn small" hidden>Results</button>
-            </div>
-          </div>
+      <ul id="players" class="players"></ul>
+      <div class="controls" id="controls">
+        <div id="turnText" class="turn"></div>
+        <div id="hint" class="muted"></div>
+        <div class="row">
+          <button id="nudge" class="btn small" hidden>Play turn for them</button>
+          <button id="results" class="btn small" hidden>Results</button>
         </div>
-      </aside>
+      </div>
     </div>
+    <button id="die" class="die" aria-label="Roll the dice"></button>
   </main>
 
   <div id="chooser" class="chooser" hidden role="dialog" aria-label="Choose how to move">
@@ -137,7 +133,7 @@
     </div>
   </div>
 
-  <script src="/static/board.js?v=1.2.0"></script>
-  <script src="/static/app.js?v=1.2.0"></script>
+  <script src="/static/board.js?v=1.3.0"></script>
+  <script src="/static/app.js?v=1.3.0"></script>
 </body>
 </html>
