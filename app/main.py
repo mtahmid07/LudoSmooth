@@ -11,7 +11,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import rooms
+from . import __version__, rooms
 from .rooms import Hub, Player, Room, RoomError
 
 log = logging.getLogger("ludo")
@@ -40,7 +40,7 @@ def index():
 
 @app.get("/healthz")
 def health():
-    return {"ok": True, "rooms": len(hub.rooms)}
+    return {"ok": True, "version": __version__, "rooms": len(hub.rooms)}
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -145,6 +145,7 @@ def handle(conn: Connection, msg: dict) -> None:
             room = hub.create(str(msg.get("mode", "4")))
             try:
                 player = room.add_player(msg.get("name"))
+                room.og = msg.get("og") is True
             except RoomError:
                 del hub.rooms[room.code]
                 raise
@@ -176,7 +177,7 @@ def handle(conn: Connection, msg: dict) -> None:
     if kind == "roll":
         events = room.roll(player)
     elif kind == "move":
-        events = room.move(player, msg.get("token"))
+        events = room.move(player, msg.get("token"), msg.get("pair"))
     elif kind == "ready":
         room.require_lobby()
         player.ready = bool(msg.get("ready"))

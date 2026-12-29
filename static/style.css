@@ -19,7 +19,7 @@ h2{margin:.2em 0}
 .card{background:var(--panel);border:1px solid #ffffff14;border-radius:16px;padding:16px;box-shadow:0 10px 30px #0005;display:flex;flex-direction:column;gap:10px}
 label{font-size:.85rem;color:var(--muted);font-weight:600}
 input:not([type=checkbox]){width:100%;min-width:0;background:#12182f;color:var(--text);border:1px solid #ffffff2a;border-radius:10px;padding:12px;font-size:16px}
-input:focus-visible,button:focus-visible,#board .movable:focus-visible{outline:3px solid #8fb4ff;outline-offset:2px}
+input:focus-visible,button:focus-visible{outline:3px solid #8fb4ff;outline-offset:2px}
 #code{text-transform:uppercase;letter-spacing:.2em}
 .row{display:flex;gap:8px;align-items:center}
 .btn{border:0;border-radius:10px;padding:11px 16px;background:var(--panel2);color:var(--text);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;border:1px solid #ffffff1f}
@@ -33,6 +33,10 @@ input:focus-visible,button:focus-visible,#board .movable:focus-visible{outline:3
 .seg button{border:0;background:none;color:var(--muted);border-radius:9px;padding:9px 2px;font:600 .85rem system-ui,sans-serif;cursor:pointer}
 .seg button.on{background:#3a68d0;color:#fff}
 .seg button:disabled{cursor:default}
+.seg.two{grid-template-columns:1fr 1fr}
+.note{margin:0;background:#12182f;border-left:4px solid var(--yellow);border-radius:8px;padding:10px 12px;font-size:.88rem;width:min(440px,100%)}
+.badge{background:var(--yellow);color:#2b2100;border-radius:999px;padding:2px 8px;font-size:.75rem;font-weight:800;white-space:nowrap}
+.chooser{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));width:min(320px,92vw);background:var(--panel);border:1px solid #ffffff33;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 14px 40px #000a;z-index:6}
 .check{display:flex;gap:8px;align-items:center;font-weight:500}
 .check input{width:18px;height:18px}
 .or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.8rem}
@@ -81,6 +85,9 @@ input:focus-visible,button:focus-visible,#board .movable:focus-visible{outline:3
 .token.movable{cursor:pointer}
 .token.movable .halo{display:inline;animation:ring 1.2s linear infinite}
 .token .hit{fill:transparent}
+/* A native focus ring is scaled with the SVG into a giant circle, so draw our own. */
+.token:focus,.token:focus-visible{outline:none}
+.token:focus-visible .halo{stroke:#2f66d9;stroke-width:.16}
 @keyframes ring{to{stroke-dashoffset:-1.44}}
 
 .modal{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:16px;z-index:5;overflow:auto}

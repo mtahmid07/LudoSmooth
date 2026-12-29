@@ -8,6 +8,7 @@ const LudoBoard = (() => {
   const YARD_SPOTS = [[2, 2], [4, 2], [2, 4], [4, 4]];
   const HOME_CENTRE = { red: [6.55, 7.5], green: [7.5, 6.55], yellow: [8.45, 7.5], blue: [7.5, 8.45] };
   const STARS = [8, 21, 34, 47];
+  const SAFE = [0, 8, 13, 21, 26, 34, 39, 47];
 
   // 52 shared squares, clockwise, index 0 = red's start square.
   const TRACK = [];
@@ -73,7 +74,28 @@ const LudoBoard = (() => {
       el(svg, "polygon", { points, fill: FILL[color], stroke: "#fff", "stroke-width": 0.05 });
     }
 
+    const blockLayer = el(svg, "g", {});
     const layer = el(svg, "g", {});
+
+    /** OG Mode: outline every square where one colour has two or more tokens. */
+    function markBlocks(positions, on) {
+      blockLayer.textContent = "";
+      if (!on) return;
+      for (const [color, list] of Object.entries(positions)) {
+        const count = new Map();
+        for (const p of list) {
+          if (p < 0 || p > 50) continue;
+          const square = (START[color] + p) % 52;
+          if (!SAFE.includes(square)) count.set(square, (count.get(square) || 0) + 1);
+        }
+        for (const [square, n] of count) {
+          if (n < 2) continue;
+          const [x, y] = TRACK[square];
+          el(blockLayer, "rect", { x: x + 0.06, y: y + 0.06, width: 0.88, height: 0.88, rx: 0.12,
+            class: "block", fill: "none", stroke: FILL[color], "stroke-width": 0.14 });
+        }
+      }
+    }
     const tokens = {};
     for (const color of Object.keys(FILL)) {
       tokens[color] = [0, 1, 2, 3].map((index) => {
@@ -95,7 +117,8 @@ const LudoBoard = (() => {
     }
 
     /** positions: {color: [progress x4]}. Tokens sharing a square are fanned out. */
-    function draw(positions, movable = { color: null, list: [] }) {
+    function draw(positions, movable = { color: null, list: [] }, blocks = false) {
+      markBlocks(positions, blocks);
       const stacks = new Map();
       for (const color of Object.keys(FILL)) {
         tokens[color].forEach((t, i) => {

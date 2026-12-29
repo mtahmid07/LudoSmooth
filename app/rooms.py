@@ -54,6 +54,7 @@ class Room:
     def __init__(self, code: str, mode: str):
         self.code = code
         self.mode = mode
+        self.og = False                  # OG Mode rule set
         self.blockades = True
         self.bonus_rolls = True
         self.players: list[Player] = []
@@ -125,6 +126,7 @@ class Room:
         if len(self.players) > MODES[mode]:
             raise RoomError("Too many players in the room for that mode.")
         self.mode = mode
+        self.og = bool(msg.get("og", self.og))
         self.blockades = bool(msg.get("blockades", self.blockades))
         self.bonus_rolls = bool(msg.get("bonusRolls", self.bonus_rolls))
         for p in self.players:
@@ -152,7 +154,7 @@ class Room:
     def _new_game(self) -> list[dict]:
         self.game = Game(
             [p.color for p in self.players], team_mode=self.mode == "team",
-            blockades=self.blockades, bonus_rolls=self.bonus_rolls,
+            blockades=self.blockades, bonus_rolls=self.bonus_rolls, og=self.og,
         )
         self.last_action = time.monotonic()
         return [{"type": "start"}]
@@ -199,12 +201,12 @@ class Room:
         self._require_turn(player)
         return self.do_roll()
 
-    def move(self, player: Player, token) -> list[dict]:
+    def move(self, player: Player, token, pair=False) -> list[dict]:
         self._require_turn(player)
         if type(token) is not int:
             raise RoomError("Invalid token.")
         try:
-            events = self.game.move(token)
+            events = self.game.move(token, pair is True)
         except IllegalMove as exc:
             raise RoomError(str(exc)) from exc
         self.last_action = time.monotonic()
@@ -223,11 +225,11 @@ class Room:
             raise RoomError(str(exc)) from exc
         self.last_action = time.monotonic()
         # If every legal choice is equivalent (e.g. four tokens in the yard), play it.
-        legal = self.game.legal_moves()
-        if legal:
+        options = self.game.options()
+        if options:
             tokens = self.game.tokens[self.game.mover()]
-            if len({tokens[i] for i in legal}) == 1:
-                events += self.game.move(legal[0])
+            if len({(tokens[i], pair) for i, pair in options}) == 1:
+                events += self.game.move(*options[0])
         return events
 
     def auto_step(self) -> list[dict]:
@@ -239,15 +241,15 @@ class Room:
             return self.do_roll()
         color = game.mover()
 
-        def score(i):
-            trial = Game(game.colors, game.team_mode, game.blockades, game.bonus_rolls)
+        def score(option):
+            trial = Game(game.colors, game.team_mode, game.blockades, game.bonus_rolls, game.og)
             trial.tokens = {c: list(t) for c, t in game.tokens.items()}
             trial.turn, trial.phase, trial.dice = game.turn, "move", game.dice
-            kinds = {e["type"] for e in trial.move(i)}
-            return ("home" in kinds, "capture" in kinds, game.tokens[color][i])
+            kinds = {e["type"] for e in trial.move(*option)}
+            return ("home" in kinds, "capture" in kinds, game.tokens[color][option[0]])
 
         self.last_action = time.monotonic()
-        return game.move(max(game.legal_moves(), key=score))
+        return game.move(*max(game.options(), key=score))
 
     def nudge(self, player: Player) -> list[dict]:
         self.require_host(player)
@@ -269,6 +271,7 @@ class Room:
             "room": {
                 "code": self.code,
                 "mode": self.mode,
+                "og": self.og,
                 "size": MODES[self.mode],
                 "blockades": self.blockades,
                 "bonusRolls": self.bonus_rolls,

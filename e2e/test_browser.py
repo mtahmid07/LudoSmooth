@@ -188,6 +188,65 @@ def test_four_browsers_play_together(server):
     assert not errors, errors
 
 
+def test_og_mode_on_two_phones(server):
+    url, _ = server
+    SHOTS.mkdir(exist_ok=True)
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        a = browser.new_context(**DEVICES["android"]).new_page()
+        b = browser.new_context(**DEVICES["iphone"]).new_page()
+        for page in (a, b):
+            page.on("pageerror", lambda e: errors.append(str(e)))
+        a.goto(url)
+        a.fill("#name", "Rafi")
+        a.click('[data-mode="2"]')
+        expect(a.locator("#ogNote")).to_be_hidden()
+        a.click('#ruleSeg [data-og="1"]')
+        expect(a.locator("#ogNote")).to_be_visible()
+        a.screenshot(path=SHOTS / "06-og-home.png", full_page=True)
+        a.click("#create")
+        expect(a.locator("#lobbyNote")).to_be_visible()
+        b.goto(a.input_value("#invite"))
+        b.fill("#name", "Nila")
+        b.click("#joinInvite")
+        expect(b.locator("#lobbyNote")).to_be_visible()
+        code = a.input_value("#invite").split("room=")[1]
+        b.click("#readyBtn")
+        a.click("#startBtn")
+        expect(b.locator("#ogBadge")).to_be_visible()
+        room = hub.rooms[code]
+        assert room.game.og
+
+        # Red has a pair on an ordinary square and has just rolled a 4.
+        room.game.tokens["red"] = [5, 5, -1, -1]
+        room.game.tokens["yellow"] = [29, -1, -1, -1]       # two squares behind red's block
+        room.game.turn, room.game.phase, room.game.dice = "red", "move", 4
+        a.reload()
+        expect(a.locator("#board rect.block")).to_have_count(1)
+        a.locator('.token.movable[data-color="red"][data-index="1"]').click(force=True)
+        expect(a.locator("#pickPair")).to_have_text("Move both together (2 each)")
+        # the browser's own focus ring must not be drawn (it scales up with the board)
+        assert a.evaluate("[...document.querySelectorAll('#board .token')]"
+                          ".every(t => getComputedStyle(t).outlineStyle === 'none')")
+        expect(a.locator("#pickSolo")).to_have_text("Move one token (4)")
+        a.screenshot(path=SHOTS / "07-og-choice.png")
+        a.click("#pickPair")
+        expect(b.locator("#turnText")).to_have_text("Your turn (Yellow)")
+        assert room.game.tokens["red"][:2] == [7, 7]
+
+        # An odd roll gives no choice: the tap moves one token straight away.
+        room.game.tokens["red"] = [7, 7, -1, -1]
+        room.game.turn, room.game.phase, room.game.dice = "red", "move", 3
+        a.reload()
+        a.locator('.token.movable[data-color="red"][data-index="1"]').click(force=True)
+        expect(b.locator("#turnText")).to_have_text("Your turn (Yellow)")
+        expect(a.locator("#chooser")).to_be_hidden()
+        assert sorted(room.game.tokens["red"][:2]) == [7, 10]
+        browser.close()
+    assert not errors, errors
+
+
 def test_connection_drop_recovers_without_reload(server):
     url, _ = server
     with sync_playwright() as pw:

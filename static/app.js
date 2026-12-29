@@ -19,7 +19,7 @@
   let pendingRejoin = null;    // {code, token, soft}
   let state = null;            // latest state being shown
   let shown = null;            // token positions currently on screen
-  let busy = false, pending = false, mode = "4", modalDismissed = false;
+  let busy = false, pending = false, mode = "4", og = false, modalDismissed = false;
   let autoDeadline = null, idleSince = null;
   const queue = [];
 
@@ -114,6 +114,7 @@
   /* ---------- screens ---------- */
   function show(id) {
     for (const s of ["home", "lobby", "game"]) $(s).hidden = s !== id;
+    $("chooser").hidden = true;
     if (id !== "game") $("modal").hidden = true;
   }
 
@@ -142,6 +143,7 @@
     const prev = state;
     state = msg;
     pending = false;
+    $("chooser").hidden = true;
     const room = msg.room, game = room.game;
     autoDeadline = room.autoIn == null ? null : Date.now() + room.autoIn * 1000;
     idleSince = Date.now() - room.idleFor * 1000;
@@ -157,21 +159,28 @@
     for (const ev of msg.events) {
       if (ev.type === "roll") {
         $("die").classList.remove("ready");
-        board.draw(shown);
+        paint();
         if (animate) await tumble(ev.value); else face(ev.value);
         setText("turnText", `${nameOf(ev.color)} rolled ${ev.value}`);
       } else if (ev.type === "move") {
+        const group = [ev.token];
+        if (ev.pair) {
+          const other = msg.events[msg.events.indexOf(ev) + 1];
+          if (other && other.type === "move" && other.pair && other.color === ev.color) group.push(other.token);
+          else if (msg.events[msg.events.indexOf(ev) - 1]?.type === "move") continue;   // already shown
+        }
+        const put = (p) => { for (const t of group) shown[ev.color][t] = p; };
         if (animate) {
           const steps = [];
           if (ev.from < 0) steps.push(0);
           else for (let p = ev.from + 1; p <= ev.to; p++) steps.push(p);
-          for (const p of steps) { shown[ev.color][ev.token] = p; board.draw(shown); await sleep(150); }
-        } else shown[ev.color][ev.token] = ev.to;
+          for (const p of steps) { put(p); paint(); await sleep(150); }
+        } else put(ev.to);
       } else if (ev.type === "capture") {
         toast(`💥 ${nameOf(ev.by)} captured ${nameOf(ev.color)}'s token!`);
         board.setReturning(ev.color, ev.token, true);
         shown[ev.color][ev.token] = -1;
-        board.draw(shown);
+        paint();
         if (animate) await sleep(600);
         board.setReturning(ev.color, ev.token, false);
       } else if (ev.type === "home") {
@@ -191,6 +200,7 @@
     document.body.dataset.version = msg.version;   // lets tests wait for the screen
   }
 
+  const paint = (movable) => board.draw(shown, movable, state.room.game.og);
   const copy = (tokens) => Object.fromEntries(Object.entries(tokens).map(([c, t]) => [c, [...t]]));
   const me = () => state.room.players.find((p) => p.id === state.you);
   const playerOf = (color) => state.room.players.find((p) => p.color === color);
@@ -264,6 +274,12 @@
     $("optBlock").checked = room.blockades;
     $("optBonus").checked = room.bonusRolls;
     $("optBlock").disabled = $("optBonus").disabled = !host;
+    $("blockRow").hidden = room.og;          // OG Mode always has its own blocks
+    for (const b of $("lobbyRules").children) {
+      b.classList.toggle("on", (b.dataset.og === "1") === room.og);
+      b.disabled = !host;
+    }
+    $("lobbyNote").hidden = !room.og;
 
     $("startBtn").hidden = !host;
     $("startBtn").disabled = !!room.startProblem;
@@ -276,8 +292,22 @@
   /* ---------- game ---------- */
   const board = LudoBoard.create($("board"), (index) => {
     if (pending || busy) return;
-    pending = send({ type: "move", token: index });
+    const game = state.room.game;
+    // Either token of a stacked pair may be tapped.
+    const solo = game.legal.includes(index);
+    if (!game.pairs.includes(index)) return sendMove(index, false);
+    $("pickPair").textContent = `Move both together (${game.dice / 2} each)`;
+    $("pickPair").onclick = () => sendMove(index, true);
+    $("pickSolo").hidden = !solo;
+    $("pickSolo").textContent = `Move one token (${game.dice})`;
+    $("pickSolo").onclick = () => sendMove(index, false);
+    $("chooser").hidden = false;
   });
+
+  function sendMove(token, pair) {
+    $("chooser").hidden = true;
+    if (!pending && !busy) pending = send({ type: "move", token, pair });
+  }
 
   function face(value) {
     const on = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[value] || [];
@@ -300,6 +330,7 @@
   function renderPlayers() {
     const room = state.room, game = room.game;
     setText("gameCode", room.code);
+    $("ogBadge").hidden = !game.og;
     $("players").replaceChildren(...game.colors.map((color) => {
       const p = playerOf(color);
       const li = document.createElement("li");
@@ -325,8 +356,8 @@
     renderPlayers();
     const over = game.phase === "over";
     const myTurn = !over && game.turn === mine.color;
-    board.draw(shown, myTurn && game.phase === "move"
-      ? { color: game.mover, list: game.legal } : undefined);
+    paint(myTurn && game.phase === "move"
+      ? { color: game.mover, list: [...new Set([...game.legal, ...game.pairs])] } : undefined);
     face(game.dice);
     const die = $("die");
     die.disabled = !(myTurn && game.phase === "roll");
@@ -338,7 +369,8 @@
     setText("turnText", over ? "Game over" : myTurn ? `Your turn (${cap(mine.color)})` : `${who}'s turn`);
     let hint = "";
     if (myTurn && game.phase === "roll") hint = "Tap the dice to roll.";
-    else if (myTurn) hint = `You rolled ${game.dice}. Tap a highlighted token.`;
+    else if (myTurn) hint = `You rolled ${game.dice}. Tap a highlighted token.` +
+      (game.pairs.length ? " Tap your stacked pair to move both." : "");
     else if (!over) hint = game.phase === "move" ? `Rolled ${game.dice}, choosing a token…` : "Waiting for them to roll…";
     if (myTurn && game.mover !== game.turn) hint += " (You're moving your partner's tokens.)";
     $("hint").dataset.base = hint;
@@ -431,7 +463,16 @@
     mode = e.target.dataset.mode;
     for (const b of $("modeSeg").children) b.classList.toggle("on", b === e.target);
   };
-  $("create").onclick = () => { const name = playerName(); if (name) send({ type: "create", mode, name }); };
+  $("ruleSeg").onclick = (e) => {
+    if (!e.target.dataset.og) return;
+    og = e.target.dataset.og === "1";
+    for (const b of $("ruleSeg").children) b.classList.toggle("on", b === e.target);
+    $("ogNote").hidden = !og;
+    listRules();
+  };
+  $("lobbyRules").onclick = (e) => { if (e.target.dataset.og) send({ type: "settings", og: e.target.dataset.og === "1" }); };
+  $("pickCancel").onclick = () => { $("chooser").hidden = true; };
+  $("create").onclick = () => { const name = playerName(); if (name) send({ type: "create", mode, og, name }); };
   $("joinForm").onsubmit = (e) => {
     e.preventDefault();
     const code = $("code").value.trim().toUpperCase();
@@ -478,7 +519,17 @@
     "You need the exact number to finish. You must move if you can.",
     "2 vs 2: partners sit opposite and never capture each other. When you finish, you roll for your partner.",
   ];
-  $("rulesList").replaceChildren(...RULES.map((r) => Object.assign(document.createElement("li"), { textContent: r })));
+  const OG_RULES = [
+    "OG Mode: two of your tokens on a square that is not a star or start square form a block.",
+    "OG Mode: opponents can't jump a block. They must land exactly on it, then may pass later.",
+    "OG Mode: with an even roll, two stacked tokens may move together, half the roll each.",
+    "OG Mode: a block is captured only by two opposing tokens. This replaces the classic block rule.",
+  ];
+  function listRules() {
+    const rules = og ? [...RULES.filter((r) => !r.startsWith("Two tokens of one colour")), ...OG_RULES] : RULES;
+    $("rulesList").replaceChildren(...rules.map((r) => Object.assign(document.createElement("li"), { textContent: r })));
+  }
+  listRules();
 
   /* ---------- start ---------- */
   $("name").value = local.get("ludo:name") || "";
@@ -489,4 +540,7 @@
   }
   showHome(invite || null);
   connect();
+  fetch("/healthz").then((r) => r.json())
+    .then((info) => setText("version", "Version " + info.version))
+    .catch(() => {});
 })();

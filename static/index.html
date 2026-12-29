@@ -32,6 +32,12 @@
           <button data-mode="4" class="on">4 players</button>
           <button data-mode="team">2 vs 2</button>
         </div>
+        <label>Rules</label>
+        <div class="seg two" id="ruleSeg">
+          <button data-og="0" class="on">Classic</button>
+          <button data-og="1">OG Mode</button>
+        </div>
+        <p class="note" id="ogNote" hidden><b>OG Mode:</b> two of your tokens on one square (not a star or start square) form a block. Others can't jump over it: they must first land exactly on it, and may pass on a later turn. With an even roll you can move both together, half the roll each. Only a pair can capture a pair.</p>
         <button id="create" class="btn primary wide">Create Room</button>
         <div class="or"><span>or join with a code</span></div>
         <form id="joinForm" class="row">
@@ -44,6 +50,7 @@
       <summary>Rules used in this game</summary>
       <ul id="rulesList"></ul>
     </details>
+    <p class="muted" id="version"></p>
   </main>
 
   <!-- Lobby -->
@@ -70,9 +77,15 @@
         <button data-mode="4">4 players</button>
         <button data-mode="team">2 vs 2</button>
       </div>
-      <label class="check"><input type="checkbox" id="optBlock"> Blockades (two tokens block the path)</label>
+      <label>Rules</label>
+        <div class="seg two" id="lobbyRules">
+          <button data-og="0" class="on">Classic</button>
+          <button data-og="1">OG Mode</button>
+        </div>
+        <label class="check" id="blockRow"><input type="checkbox" id="optBlock"> Blockades (two tokens block the path)</label>
       <label class="check"><input type="checkbox" id="optBonus"> Bonus roll for a capture or reaching home</label>
     </div>
+    <p class="note" id="lobbyNote" hidden><b>OG Mode:</b> two of your tokens on one square (not a star or start square) form a block. Others can't jump over it: they must first land exactly on it, and may pass on a later turn. With an even roll you can move both together, half the roll each. Only a pair can capture a pair.</p>
     <p id="lobbyStatus" class="muted"></p>
     <button id="startBtn" class="btn primary wide">Start Game</button>
     <button id="readyBtn" class="btn primary wide">I'm ready</button>
@@ -82,7 +95,7 @@
   <!-- Game -->
   <main id="game" class="screen" hidden>
     <header class="bar">
-      <span>Room <b id="gameCode"></b></span>
+      <span>Room <b id="gameCode"></b> <span id="ogBadge" class="badge" hidden>OG Mode</span></span>
       <span class="row">
         <button id="gameCopy" class="btn small">Copy link</button>
         <button id="leaveGame" class="btn small">Leave</button>
@@ -106,6 +119,12 @@
       </aside>
     </div>
   </main>
+
+  <div id="chooser" class="chooser" hidden role="dialog" aria-label="Choose how to move">
+    <button id="pickPair" class="btn primary wide"></button>
+    <button id="pickSolo" class="btn wide"></button>
+    <button id="pickCancel" class="btn link">Cancel</button>
+  </div>
 
   <div id="modal" class="modal" hidden>
     <div class="card pop">
