@@ -9,7 +9,7 @@
 
 ## Ideas (not committed)
 - Sound effects and richer animation
-- In-game reactions or chat
+- Muting or reporting a player in chat
 - Save rooms in a database so games survive restarts
 - Bots for empty seats
 - Accounts, match history and leaderboards

@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-30
+### Added
+- In-match chat with animated emoji stickers, quick messages and typed messages.
+- Message bubbles beside the sender's court and an unread counter.
+
 ## [1.4.0] - 2026-12-30
 ### Added
 - Sound effects for dice, token steps, captures, reaching home, your turn and winning.

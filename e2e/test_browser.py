@@ -382,6 +382,65 @@ def test_sounds_vibration_and_mute(server, monkeypatch):
     assert not errors, errors
 
 
+@pytest.mark.parametrize("device", list(DEVICES))
+def test_chat_between_two_players(server, device):
+    url, _ = server
+    SHOTS.mkdir(exist_ok=True)
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        a = browser.new_context(**DEVICES[device]).new_page()
+        b = browser.new_context(**DEVICES["iphone"]).new_page()
+        for page in (a, b):
+            page.on("pageerror", lambda e: errors.append(str(e)))
+        a.goto(url)
+        a.fill("#name", "Rafi")
+        a.click('[data-mode="2"]')
+        a.click("#create")
+        expect(a.locator("#lobby")).to_be_visible()
+        b.goto(a.input_value("#invite"))
+        b.fill("#name", "Nila")
+        b.click("#joinInvite")
+        b.click("#readyBtn")
+        a.click("#startBtn")
+        expect(b.locator("#board")).to_be_visible()
+        box = a.locator("#chatBtn").bounding_box()
+        assert box["y"] + box["height"] <= DEVICES[device]["viewport"]["height"], "chat button off screen"
+
+        a.click("#chatBtn")
+        expect(a.locator("#stickers button")).to_have_count(8)
+        a.click('#stickers [data-sticker="laugh"]')
+        expect(a.locator("#chatPanel")).to_be_hidden()
+        expect(b.locator(".seat[data-color=red] .bubble")).to_contain_text("😂")
+        expect(b.locator("#chatCount")).to_have_text("1")
+        b.screenshot(path=SHOTS / "10-chat-bubble.png")
+
+        b.click("#chatBtn")
+        expect(b.locator("#chatCount")).to_be_hidden()
+        b.click("#quick button >> text=Nice move!")
+        expect(a.locator(".seat[data-color=yellow] .bubble")).to_have_text("Nice move!")
+
+        a.click("#chatBtn")
+        a.fill("#chatText", "<img src=x onerror=alert(1)> hello")
+        a.press("#chatText", "Enter")
+        expect(a.locator("#chatText")).to_have_value("")
+        expect(a.locator("#chatLog li")).to_have_count(3)
+        expect(a.locator("#chatLog")).to_contain_text("<img src=x onerror=alert(1)> hello")
+        assert a.locator("#chatLog img").count() == 0
+        panel = a.locator("#chatPanel").bounding_box()
+        size = DEVICES[device]["viewport"]
+        assert panel["y"] >= 0 and panel["y"] + panel["height"] <= size["height"] + 1
+        assert overflow(a) <= 0 and overflow(b) <= 0
+        a.screenshot(path=SHOTS / f"11-chat-{device}.png")
+
+        a.reload()                                    # messages are still there
+        expect(a.locator("#board")).to_be_visible()
+        a.click("#chatBtn")
+        expect(a.locator("#chatLog li")).to_have_count(3)
+        browser.close()
+    assert not errors, errors
+
+
 def test_connection_drop_recovers_without_reload(server, monkeypatch):
     url, _ = server
     monkeypatch.setattr("app.rooms.secrets.randbelow", lambda n: 0)   # a 1 passes the turn

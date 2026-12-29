@@ -104,7 +104,7 @@ class Connection:
                 host.left or time.monotonic() - (host.disconnected_at or 0) > rooms.DISCONNECT_GRACE):
             room.host_id = player.id
         self.send({"type": "welcome", "code": room.code, "playerId": player.id,
-                   "token": player.token})
+                   "token": player.token, "chat": room.chat_info()})
 
     def detach(self, leaving: bool):
         """Drop this connection from its seat (leaving=True gives the seat up)."""
@@ -172,6 +172,13 @@ def handle(conn: Connection, msg: dict) -> None:
     room, player = conn.room, conn.player
     if not room or not player:
         raise RoomError("Join a room first.", "no_room")
+
+    if kind == "chat":            # sent on its own: no game state changes
+        message = room.chat(player, msg.get("kind"), msg.get("value"))
+        for p in room.players:
+            if p.conn:
+                p.conn.send(message)
+        return
 
     events: list[dict] = []
     if kind == "roll":

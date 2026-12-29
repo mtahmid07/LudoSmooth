@@ -10,6 +10,7 @@
 | `app/main.py` | HTTP, WebSocket, message limits, host handover |
 | `static/app.js` | Screens, connection, animation |
 | `static/board.js` | SVG board drawing |
+| `static/chat.js` | In-match chat |
 | `static/sound.js` | Sound effects and vibration |
 
 ## Principles
@@ -31,8 +32,9 @@ Client to server, by `type`:
 | `kick` | `playerId` (host) |
 | `roll` | none |
 | `move` | `token` (0-3), `pair` (OG Mode: move both stacked tokens) |
+| `chat` | `kind` (`text`, `quick`, `sticker`), `value` |
 | `leave`, `ping` | none |
 
-Server to client: `welcome`, `state`, `error`, `pong`, `left`, `kicked`, `replaced`.
+Server to client: `welcome`, `chat`, `state`, `error`, `pong`, `left`, `kicked`, `replaced`.
 
 The `token` in `welcome` is the player's private key for rejoining. It is never sent to other players.

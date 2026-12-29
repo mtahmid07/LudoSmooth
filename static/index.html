@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#141a33">
   <title>Ludo with Friends</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
-  <link rel="stylesheet" href="/static/style.css?v=1.4.0">
+  <link rel="stylesheet" href="/static/style.css?v=1.5.0">
 </head>
 <body>
   <div id="banner" class="banner" hidden role="status"></div>
@@ -111,10 +111,21 @@
         <div class="row">
           <button id="nudge" class="btn small" hidden>Play turn for them</button>
           <button id="results" class="btn small" hidden>Results</button>
+          <button id="chatBtn" class="btn small chat-btn">💬 Chat <span id="chatCount" class="count" hidden></span></button>
         </div>
       </div>
     </div>
     <button id="die" class="die" aria-label="Roll the dice"></button>
+    <section id="chatPanel" class="chat" hidden aria-label="Chat">
+      <header><b>Chat</b><button id="chatClose" class="btn small" aria-label="Close chat">✕</button></header>
+      <ul id="chatLog" aria-live="polite"></ul>
+      <div id="stickers" class="stickers"></div>
+      <div id="quick" class="quick"></div>
+      <form id="chatForm" class="row">
+        <input id="chatText" maxlength="120" placeholder="Type a message" autocomplete="off" enterkeyhint="send" aria-label="Message">
+        <button class="btn primary">Send</button>
+      </form>
+    </section>
   </main>
 
   <div id="chooser" class="chooser" hidden role="dialog" aria-label="Choose how to move">
@@ -135,8 +146,9 @@
     </div>
   </div>
 
-  <script src="/static/sound.js?v=1.4.0"></script>
-  <script src="/static/board.js?v=1.4.0"></script>
-  <script src="/static/app.js?v=1.4.0"></script>
+  <script src="/static/sound.js?v=1.5.0"></script>
+  <script src="/static/chat.js?v=1.5.0"></script>
+  <script src="/static/board.js?v=1.5.0"></script>
+  <script src="/static/app.js?v=1.5.0"></script>
 </body>
 </html>

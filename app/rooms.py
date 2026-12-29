@@ -20,6 +20,14 @@ AUTO_STEP = float(os.getenv("LUDO_AUTO_STEP", "2.0"))
 NUDGE_AFTER = float(os.getenv("LUDO_NUDGE_AFTER", "30"))
 ROOM_TTL = 2 * 60 * 60                               # empty rooms are dropped
 
+STICKERS = {"laugh": "😂", "cool": "😎", "cry": "😭", "angry": "😡",
+            "party": "🎉", "clap": "👏", "fire": "🔥", "shock": "🤯"}
+QUICK_TEXTS = ("Good luck!", "Nice move!", "Well played", "So close!",
+               "Oops!", "Hurry up 😄", "Revenge time!", "Good game")
+CHAT_MAX = 120            # characters in a typed message
+CHAT_HISTORY = 30
+CHAT_BURST, CHAT_WINDOW = 5, 8.0      # messages per player per seconds
+
 
 class RoomError(Exception):
     def __init__(self, message: str, code: str = "error"):
@@ -45,6 +53,7 @@ class Player:
         self.conn = None
         self.left = False
         self.disconnected_at: float | None = None
+        self.chat_times: list[float] = []
 
     @property
     def connected(self) -> bool:
@@ -58,6 +67,8 @@ class Room:
         self.og = False                  # OG Mode rule set
         self.bonus_rolls = True
         self.players: list[Player] = []
+        self.messages: list[dict] = []
+        self.message_id = 0
         self.host_id: str | None = None
         self.game: Game | None = None
         self.version = 0
@@ -257,6 +268,35 @@ class Room:
         if time.monotonic() - self.last_action < NUDGE_AFTER:
             raise RoomError("Give them a little longer.")
         return self.auto_step()
+
+    # ---------- chat ----------
+    def chat(self, player: Player, kind, value) -> dict:
+        if not self.game:
+            raise RoomError("Chat opens when the match starts.", "chat")
+        if not isinstance(value, str):
+            raise RoomError("Invalid message.", "chat")
+        if kind == "text":
+            # keep the zero-width joiner, which some emoji are built from
+            value = "".join(" " if c.isspace() else c for c in value
+                            if c.isspace() or c.isprintable() or c == "\u200d")
+            value = " ".join(value.split())[:CHAT_MAX]
+            if not value:
+                raise RoomError("The message is empty.", "chat")
+        elif not (kind == "quick" and value in QUICK_TEXTS or kind == "sticker" and value in STICKERS):
+            raise RoomError("Invalid message.", "chat")
+        now = time.monotonic()
+        player.chat_times = [t for t in player.chat_times if now - t < CHAT_WINDOW]
+        if len(player.chat_times) >= CHAT_BURST:
+            raise RoomError("Slow down a little.", "chat")
+        player.chat_times.append(now)
+        self.message_id += 1
+        message = {"type": "chat", "id": self.message_id, "playerId": player.id,
+                   "name": player.name, "color": player.color, "kind": kind, "value": value}
+        self.messages = (self.messages + [message])[-CHAT_HISTORY:]
+        return message
+
+    def chat_info(self) -> dict:
+        return {"stickers": STICKERS, "quick": QUICK_TEXTS, "history": self.messages}
 
     # ---------- serialisation ----------
     def snapshot(self, viewer: Player, events: list[dict]) -> dict:

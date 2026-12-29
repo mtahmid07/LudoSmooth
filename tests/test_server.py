@@ -266,3 +266,39 @@ def test_brief_drop_keeps_host_role_long_one_hands_it_over(url):
         await guest.until(lambda r: r["hostId"] == guest.welcome["playerId"])
 
     asyncio.run(run())
+
+
+def test_chat_is_shared_cleaned_limited_and_kept(url):
+    async def run():
+        code, (host, guest) = await make_room(url, "2", 2)
+        await host.send(type="chat", kind="text", value="early")
+        assert (await host.error())["code"] == "chat"          # not before the match
+        await start([host, guest])
+
+        async def heard(client):
+            while True:
+                msg = await client.recv()
+                if msg["type"] == "chat":
+                    return msg
+
+        await host.send(type="chat", kind="text", value="  hi \u202e <b>there</b>\n" + "x" * 500)
+        a, b = await heard(host), await heard(guest)
+        assert a == b and a["value"].startswith("hi <b>there</b> xx") and len(a["value"]) == 120
+        assert a["name"] == "P0" and a["playerId"] == host.welcome["playerId"]
+        await guest.send(type="chat", kind="sticker", value="laugh")
+        assert (await heard(host))["value"] == "laugh"
+        for bad in ({"kind": "sticker", "value": "nope"}, {"kind": "quick", "value": "made up"},
+                    {"kind": "text", "value": "   "}, {"kind": "text", "value": 7}, {"kind": "x"}):
+            await guest.send(type="chat", **bad)
+            assert (await guest.error())["code"] == "chat"
+        for _ in range(5):
+            await host.send(type="chat", kind="quick", value="Oops!")
+        assert "Slow" in (await host.error())["message"]
+
+        back = await connect(url)
+        await back.send(type="rejoin", code=code, token=guest.welcome["token"])
+        await back.until(lambda r: True)
+        history = back.welcome["chat"]["history"]
+        assert [m["value"] for m in history[1:3]] == ["laugh", "Oops!"]
+
+    asyncio.run(run())

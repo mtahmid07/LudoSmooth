@@ -65,7 +65,9 @@
 
   function receive(msg) {
     if (msg.type === "pong") { clearTimeout(pongTimer); return; }
+    if (msg.type === "chat") { LudoChat.receive(msg); return; }
     if (msg.type === "welcome") {
+      LudoChat.welcome(msg);
       session = { code: msg.code, token: msg.token };
       pendingRejoin = null;
       tab.set("ludo:" + msg.code, msg.token);
@@ -92,6 +94,7 @@
   }
 
   function onError(msg) {
+    if (msg.code === "chat") { toast(msg.message); return; }   // no effect on the game
     pending = false;
     const wasRejoin = pendingRejoin || (session && ["no_room", "bad_token"].includes(msg.code));
     if (wasRejoin && ["no_room", "bad_token", "seat_in_use"].includes(msg.code)) {
@@ -112,6 +115,7 @@
 
   function goHome(message) {
     session = pendingRejoin = state = shown = null;
+    LudoChat.reset();
     queue.length = 0;
     history.replaceState(null, "", "/");
     showHome(null);
@@ -122,7 +126,7 @@
   function show(id) {
     for (const s of ["home", "lobby", "game"]) $(s).hidden = s !== id;
     $("chooser").hidden = true;
-    if (id !== "game") $("modal").hidden = true;
+    if (id !== "game") { $("modal").hidden = true; LudoChat.close(); }
   }
 
   function showHome(inviteCode) {
@@ -596,6 +600,8 @@
     $("rulesList").replaceChildren(...rules.map((r) => Object.assign(document.createElement("li"), { textContent: r })));
   }
   listRules();
+
+  LudoChat.init(send);
 
   /* ---------- start ---------- */
   $("name").value = local.get("ludo:name") || "";
