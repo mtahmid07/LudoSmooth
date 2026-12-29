@@ -1,6 +1,7 @@
 "use strict";
 (() => {
   const $ = (id) => document.getElementById(id);
+  const APP_VERSION = new URL(document.currentScript.src).searchParams.get("v");
   const COLORS = ["red", "green", "yellow", "blue"];
   const HEX = { red: "#e5484d", green: "#26a269", yellow: "#eeb01f", blue: "#3478e5" };
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -71,6 +72,12 @@
       local.set("ludo:" + msg.code, msg.token);
       history.replaceState(null, "", "/?room=" + msg.code);
     } else if (msg.type === "state") {
+      // A tab left open across an update would keep running old code: reload it once.
+      if (msg.app !== APP_VERSION && tab.get("ludo:reloaded") !== msg.app) {
+        tab.set("ludo:reloaded", msg.app);
+        location.reload();
+        return;
+      }
       queue.push(msg); pump();
     } else if (msg.type === "error") {
       onError(msg);
@@ -271,10 +278,8 @@
       const size = b.dataset.mode === "team" ? 4 : +b.dataset.mode;
       b.disabled = !host || size < room.players.length;
     }
-    $("optBlock").checked = room.blockades;
     $("optBonus").checked = room.bonusRolls;
-    $("optBlock").disabled = $("optBonus").disabled = !host;
-    $("blockRow").hidden = room.og;          // OG Mode always has its own blocks
+    $("optBonus").disabled = !host;
     for (const b of $("lobbyRules").children) {
       b.classList.toggle("on", (b.dataset.og === "1") === room.og);
       b.disabled = !host;
@@ -293,9 +298,14 @@
   const board = LudoBoard.create($("board"), (index) => {
     if (pending || busy) return;
     const game = state.room.game;
+    const tokens = game.tokens[game.mover];
     // Either token of a stacked pair may be tapped.
     const solo = game.legal.includes(index);
-    if (!game.pairs.includes(index)) return sendMove(index, false);
+    if (!game.pairs.includes(index)) {
+      const stacked = game.og && tokens[index] >= 0 && tokens.filter((p) => p === tokens[index]).length > 1;
+      if (stacked && game.dice % 2 === 0) toast("The pair can't move together this time, so one token moves.");
+      return sendMove(index, false);
+    }
     $("pickPair").textContent = `Move both together (${game.dice / 2} each)`;
     $("pickPair").onclick = () => sendMove(index, true);
     $("pickSolo").hidden = !solo;
@@ -491,7 +501,6 @@
     $("share").onclick = () => navigator.share({ title: "Play Ludo with me", url: $("invite").value }).catch(() => {});
   }
   $("lobbyMode").onclick = (e) => { if (e.target.dataset.mode) send({ type: "settings", mode: e.target.dataset.mode }); };
-  $("optBlock").onchange = (e) => send({ type: "settings", blockades: e.target.checked });
   $("optBonus").onchange = (e) => send({ type: "settings", bonusRolls: e.target.checked });
   $("readyBtn").onclick = () => send({ type: "ready", ready: !me().ready });
   $("startBtn").onclick = () => send({ type: "start" });
@@ -514,7 +523,6 @@
     "Roll a 6 to bring a token out. A 6 gives another roll.",
     "Three 6s in a row: the third is cancelled and your turn ends.",
     "Land on an opponent to send it back to its yard. Star and start squares are safe.",
-    "Two tokens of one colour block opponents from passing or landing (optional).",
     "A capture or reaching home earns a bonus roll (optional).",
     "You need the exact number to finish. You must move if you can.",
     "2 vs 2: partners sit opposite and never capture each other. When you finish, you roll for your partner.",
@@ -523,10 +531,10 @@
     "OG Mode: two of your tokens on a square that is not a star or start square form a block.",
     "OG Mode: opponents can't jump a block. They must land exactly on it, then may pass later.",
     "OG Mode: with an even roll, two stacked tokens may move together, half the roll each.",
-    "OG Mode: a block is captured only by two opposing tokens. This replaces the classic block rule.",
+    "OG Mode: a block is captured only by two opposing tokens.",
   ];
   function listRules() {
-    const rules = og ? [...RULES.filter((r) => !r.startsWith("Two tokens of one colour")), ...OG_RULES] : RULES;
+    const rules = og ? [...RULES, ...OG_RULES] : RULES;
     $("rulesList").replaceChildren(...rules.map((r) => Object.assign(document.createElement("li"), { textContent: r })));
   }
   listRules();

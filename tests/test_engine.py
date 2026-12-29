@@ -130,8 +130,8 @@ def test_passing_over_an_opponent_does_not_capture():
     assert g.tokens["green"][0] != YARD
 
 
-def test_without_blockades_landing_on_a_pair_captures_both():
-    g = game(blockades=False)
+def test_landing_on_a_pair_captures_both():
+    g = game()
     place(g, "red", 2)
     gp = progress_for("green", 5)
     place(g, "green", gp, gp)
@@ -140,47 +140,14 @@ def test_without_blockades_landing_on_a_pair_captures_both():
     assert g.tokens["green"] == [YARD] * 4
 
 
-# ---------- blockades ----------
-def test_blockade_stops_passing_and_landing():
+@pytest.mark.parametrize("square", [5, 8, 13])
+def test_classic_pairs_never_block(square):
     g = game()
     place(g, "red", 2, 20)
-    gp = progress_for("green", 5)
+    gp = progress_for("green", square)
     place(g, "green", gp, gp)
-    g.roll(3)
-    assert g.legal_moves() == [1]
-    g2 = game()
-    place(g2, "red", 2, 20)
-    place(g2, "green", gp, gp)
-    g2.roll(5)
-    assert g2.legal_moves() == [1]
-    with pytest.raises(IllegalMove):
-        g2.move(0)
-
-
-def test_own_blockade_does_not_stop_you():
-    g = game()
-    place(g, "red", 2, 5, 5)
-    g.roll(5)
+    g.roll(6 if square == 8 else 5)
     assert 0 in g.legal_moves()
-
-
-def test_two_different_colours_are_not_a_blockade():
-    g = game()
-    place(g, "red", 2)
-    place(g, "green", progress_for("green", 8))
-    place(g, "blue", progress_for("blue", 8))
-    g.roll(6)
-    assert 0 in g.legal_moves()
-
-
-def test_entering_from_yard_is_never_blocked():
-    g = game()
-    gp = progress_for("green", 0)
-    place(g, "green", gp, gp)
-    g.roll(6)
-    assert g.legal_moves() == [0, 1, 2, 3]
-    g.move(0)
-    assert g.tokens["green"][:2] == [gp, gp]
 
 
 # ---------- home column and finishing ----------
@@ -288,7 +255,7 @@ def test_random_games_always_finish_and_keep_invariants(seed):
     team = seed % 4 == 3
     n = 4 if team else 2 + seed % 3
     g = Game(rng.sample(COLORS, n), team_mode=team,
-             blockades=bool(seed % 2), bonus_rolls=bool((seed // 2) % 2))
+             bonus_rolls=bool((seed // 2) % 2))
     for _ in range(20000):
         if g.phase == "over":
             break

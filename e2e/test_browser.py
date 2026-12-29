@@ -247,6 +247,42 @@ def test_og_mode_on_two_phones(server):
     assert not errors, errors
 
 
+def test_phone_tap_on_pair_after_rolling_a_six(server, monkeypatch):
+    """The real sequence: tap the dice, then finger-tap the stacked square."""
+    url, _ = server
+    monkeypatch.setattr("app.rooms.secrets.randbelow", lambda n: 5)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        a = browser.new_context(**DEVICES["iphone"]).new_page()
+        b = browser.new_context(**DEVICES["android"]).new_page()
+        a.goto(url)
+        a.fill("#name", "A")
+        a.click('[data-mode="2"]')
+        a.click('#ruleSeg [data-og="1"]')
+        a.click("#create")
+        expect(a.locator("#lobby")).to_be_visible()
+        code = a.input_value("#invite").split("room=")[1]
+        b.goto(a.input_value("#invite"))
+        b.fill("#name", "B")
+        b.click("#joinInvite")
+        b.click("#readyBtn")
+        a.click("#startBtn")
+        expect(a.locator("#board")).to_be_visible()
+        hub.rooms[code].game.tokens["red"] = [2, 2, -1, -1]
+        a.reload()
+        a.locator("#die:not([disabled])").tap()
+        expect(a.locator(".token.movable")).to_have_count(4)
+        box = a.locator("#board").bounding_box()
+        unit = box["width"] / 15
+        a.touchscreen.tap(box["x"] + 3.5 * unit, box["y"] + 6.5 * unit)
+        expect(a.locator("#pickPair")).to_have_text("Move both together (3 each)")
+        a.locator("#pickPair").tap()
+        expect(a.locator("#turnText")).to_have_text("Your turn (Red)")
+        a.wait_for_timeout(1500)
+        assert hub.rooms[code].game.tokens["red"][:2] == [5, 5]
+        browser.close()
+
+
 def test_connection_drop_recovers_without_reload(server):
     url, _ = server
     with sync_playwright() as pw:

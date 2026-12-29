@@ -6,6 +6,7 @@ import os
 import secrets
 import time
 
+from . import __version__
 from .engine import COLORS, PARTNER, Game, IllegalMove
 
 MODES = {"2": 2, "3": 3, "4": 4, "team": 4}
@@ -55,7 +56,6 @@ class Room:
         self.code = code
         self.mode = mode
         self.og = False                  # OG Mode rule set
-        self.blockades = True
         self.bonus_rolls = True
         self.players: list[Player] = []
         self.host_id: str | None = None
@@ -127,7 +127,6 @@ class Room:
             raise RoomError("Too many players in the room for that mode.")
         self.mode = mode
         self.og = bool(msg.get("og", self.og))
-        self.blockades = bool(msg.get("blockades", self.blockades))
         self.bonus_rolls = bool(msg.get("bonusRolls", self.bonus_rolls))
         for p in self.players:
             p.ready = False
@@ -154,7 +153,7 @@ class Room:
     def _new_game(self) -> list[dict]:
         self.game = Game(
             [p.color for p in self.players], team_mode=self.mode == "team",
-            blockades=self.blockades, bonus_rolls=self.bonus_rolls, og=self.og,
+            bonus_rolls=self.bonus_rolls, og=self.og,
         )
         self.last_action = time.monotonic()
         return [{"type": "start"}]
@@ -242,7 +241,7 @@ class Room:
         color = game.mover()
 
         def score(option):
-            trial = Game(game.colors, game.team_mode, game.blockades, game.bonus_rolls, game.og)
+            trial = Game(game.colors, game.team_mode, game.bonus_rolls, game.og)
             trial.tokens = {c: list(t) for c, t in game.tokens.items()}
             trial.turn, trial.phase, trial.dice = game.turn, "move", game.dice
             kinds = {e["type"] for e in trial.move(*option)}
@@ -265,6 +264,7 @@ class Room:
         current = self.current_player()
         return {
             "type": "state",
+            "app": __version__,
             "version": self.version,
             "events": events,
             "you": viewer.id,
@@ -273,7 +273,6 @@ class Room:
                 "mode": self.mode,
                 "og": self.og,
                 "size": MODES[self.mode],
-                "blockades": self.blockades,
                 "bonusRolls": self.bonus_rolls,
                 "hostId": self.host_id,
                 "startProblem": None if self.game else self.start_problem(),

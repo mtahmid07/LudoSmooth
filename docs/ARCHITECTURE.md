@@ -25,7 +25,7 @@ Client to server, by `type`:
 | `join` | `name`, `code` |
 | `rejoin` | `code`, `token`, `soft` |
 | `ready` / `color` | `ready` / `color` |
-| `settings` | `mode`, `og`, `blockades`, `bonusRolls` (host) |
+| `settings` | `mode`, `og`, `bonusRolls` (host) |
 | `start`, `rematch`, `lobby`, `nudge` | host only |
 | `kick` | `playerId` (host) |
 | `roll` | none |

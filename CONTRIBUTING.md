@@ -22,7 +22,7 @@ Start with `feat:`, `fix:`, `docs:`, `test:`, `refactor:` or `chore:`.
 - MAJOR (2.0.0): changes that break how existing play or clients work
 
 ## Release checklist
-1. Set `__version__` in `app/__init__.py`.
+1. Set `__version__` in `app/__init__.py` and the `?v=` numbers in `static/index.html`.
 2. Move the entries under *Unreleased* in `CHANGELOG.md` to a new version heading with the date.
 3. Merge to `main` and wait for CI to pass.
 4. Tag it: `git tag -a v1.1.0 -m "v1.1.0"` then `git push origin v1.1.0`.

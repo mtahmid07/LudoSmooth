@@ -4,6 +4,17 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-30
+### Removed
+- The optional classic blockade. Classic games have no blocks; use OG Mode for blocks.
+
+### Fixed
+- Classic blockades stopped tokens from passing safe squares (fixed by the removal).
+- A page left open across an update now reloads itself, instead of running old code.
+
+### Added
+- A message when a stacked pair cannot move together on an even roll.
+
 ## [1.1.0] - 2026-12-29
 ### Added
 - OG Mode rule set: climbable two-token blocks, moving a pair together, pair-only capture.

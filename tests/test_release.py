@@ -16,3 +16,8 @@ def test_version_is_semantic_and_reported():
 def test_changelog_describes_the_current_version():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert f"## [{__version__}]" in changelog
+
+
+def test_web_assets_carry_the_current_version():
+    page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+    assert re.findall(r"/static/[\w.]+\?v=([\d.]+)", page) == [__version__] * 3

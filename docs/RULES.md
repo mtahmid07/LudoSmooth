@@ -11,14 +11,13 @@
 - An exact number is needed to finish.
 - If any move is legal you must make one. If all legal moves are identical, the server makes it.
 
-## Captures, safety and blockades
+## Captures and safety
 - Safe squares: the 4 start squares and 4 star squares. Colours share them without capture.
 - Landing on an opponent elsewhere sends it to its yard. Passing over does nothing.
-- **Blockade** (optional): two tokens of one colour on a track square stop opponents passing or landing. Leaving your yard onto your own start square is always allowed.
 - **Bonus roll** (optional): for a capture or for getting a token home.
 
 ## OG Mode
-An optional rule set, chosen when creating a room or in the lobby. Every classic rule stays, except that blocks work like this:
+An optional rule set, chosen when creating a room or in the lobby. Every classic rule stays, and blocks are added:
 
 - Two tokens of one colour on the same square form a block. Star and start squares never form one.
 - Opponents cannot jump over a block. A token that lands exactly on it may move past on a later turn. A roll that would carry it beyond the block is not allowed.
@@ -26,7 +25,6 @@ An optional rule set, chosen when creating a room or in the lobby. Every classic
 - With an even roll, two stacked tokens may move together, half the roll each. They may instead move one token the full roll. Odd rolls move one token only.
 - A lone token cannot capture a block. It is captured when an opponent has two tokens on the square, whether they arrive together or one after the other.
 - Partners in 2 vs 2 do not block each other.
-- The optional classic blockade setting does not apply.
 
 ## Winning
 - 3 or 4 players: the first to finish wins; the rest may play on for places.

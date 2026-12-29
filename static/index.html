@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#141a33">
   <title>Ludo with Friends</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=1.2.0">
 </head>
 <body>
   <div id="banner" class="banner" hidden role="status"></div>
@@ -82,7 +82,6 @@
           <button data-og="0" class="on">Classic</button>
           <button data-og="1">OG Mode</button>
         </div>
-        <label class="check" id="blockRow"><input type="checkbox" id="optBlock"> Blockades (two tokens block the path)</label>
       <label class="check"><input type="checkbox" id="optBonus"> Bonus roll for a capture or reaching home</label>
     </div>
     <p class="note" id="lobbyNote" hidden><b>OG Mode:</b> two of your tokens on one square (not a star or start square) form a block. Others can't jump over it: they must first land exactly on it, and may pass on a later turn. With an even roll you can move both together, half the roll each. Only a pair can capture a pair.</p>
@@ -138,7 +137,7 @@
     </div>
   </div>
 
-  <script src="/static/board.js"></script>
-  <script src="/static/app.js"></script>
+  <script src="/static/board.js?v=1.2.0"></script>
+  <script src="/static/app.js?v=1.2.0"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@ Token position is its *progress* along its own route:
     51..55    in the colour's private home column
     56        finished
 
-OG Mode (og=True) changes blocks:
+Classic rules have no blocks. OG Mode (og=True) adds them:
   * two tokens of one colour on a non-safe square form a block;
   * opponents cannot jump over it, but may land exactly on it and pass later;
   * with an even roll two stacked tokens may move together, half the roll each;
@@ -37,7 +37,7 @@ def square_of(color: str, progress: int) -> int | None:
 
 
 class Game:
-    def __init__(self, colors, team_mode=False, blockades=True, bonus_rolls=True, og=False):
+    def __init__(self, colors, team_mode=False, bonus_rolls=True, og=False):
         chosen = [c for c in COLORS if c in set(colors)]
         if len(chosen) != len(list(colors)) or len(chosen) < 2:
             raise ValueError("need 2-4 distinct valid colours")
@@ -46,7 +46,6 @@ class Game:
         self.colors = chosen
         self.team_mode = team_mode
         self.og = og
-        self.blockades = blockades or og      # OG Mode always has blocks
         self.bonus_rolls = bonus_rolls
         self.tokens = {c: [YARD] * TOKENS for c in chosen}
         self.turn = chosen[0]
@@ -86,16 +85,12 @@ class Game:
         return any(n >= 2 for n in counts.values())
 
     def _path_clear(self, color: str, start: int, target: int) -> bool:
-        if not self.blockades:
+        """OG Mode: a block may be landed on but not jumped; none on safe squares."""
+        if not self.og:
             return True
-        # Classic: may not pass or land on a block. OG: may land on it, not jump it,
-        # and there are no blocks on safe squares.
-        end = target - 1 if self.og else target
-        for step in range(start + 1, min(end, LAST_TRACK) + 1):
+        for step in range(start + 1, min(target - 1, LAST_TRACK) + 1):
             square = square_of(color, step)
-            if self.og and square in SAFE_SQUARES:
-                continue
-            if self._blocked(color, square):
+            if square not in SAFE_SQUARES and self._blocked(color, square):
                 return False
         return True
 
