@@ -10,6 +10,7 @@
 | `app/main.py` | HTTP, WebSocket, message limits, host handover |
 | `static/app.js` | Screens, connection, animation |
 | `static/board.js` | SVG board drawing |
+| `static/sound.js` | Sound effects and vibration |
 
 ## Principles
 - The server is authoritative. The browser sends requests and draws the result.

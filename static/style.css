@@ -28,6 +28,10 @@ input:focus-visible,button:focus-visible{outline:3px solid #8fb4ff;outline-offse
 .btn.primary{background:linear-gradient(#4f8cff,#2f66d9)}
 .btn.wide{width:100%;padding:14px}
 .btn.small{padding:6px 12px;font-size:.85rem}
+.btn.icon{padding:6px 8px;min-width:36px}
+.btn.icon[aria-pressed=false]{opacity:.55}
+.bar{gap:8px}
+.bar .row{gap:6px}
 .btn.link{background:none;border:0;color:var(--muted);text-decoration:underline;font-weight:500}
 .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#12182f;padding:4px;border-radius:12px}
 .seg button{border:0;background:none;color:var(--muted);border-radius:9px;padding:9px 2px;font:600 .85rem system-ui,sans-serif;cursor:pointer}

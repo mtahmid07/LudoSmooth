@@ -332,6 +332,56 @@ def test_own_court_is_near_and_dice_follows_the_turn(server, device):
         browser.close()
 
 
+SPY = """
+  window.__buzz = []; window.__tones = 0;
+  navigator.vibrate = (p) => { window.__buzz.push(p); return true; };
+  const make = AudioContext.prototype.createOscillator;
+  AudioContext.prototype.createOscillator = function () { window.__tones++; return make.call(this); };
+"""
+
+
+def test_sounds_vibration_and_mute(server, monkeypatch):
+    url, _ = server
+    monkeypatch.setattr("app.rooms.secrets.randbelow", lambda n: 0)   # a 1 passes the turn
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        a = browser.new_context(**DEVICES["android"]).new_page()
+        b = browser.new_context(**DEVICES["iphone"]).new_page()
+        errors = []
+        for page in (a, b):
+            page.add_init_script(SPY)
+            page.on("pageerror", lambda e: errors.append(str(e)))
+        a.goto(url)
+        a.fill("#name", "A")
+        a.click('[data-mode="2"]')
+        a.click("#create")
+        expect(a.locator("#lobby")).to_be_visible()
+        b.goto(a.input_value("#invite"))
+        b.fill("#name", "B")
+        b.click("#joinInvite")
+        b.click("#readyBtn")
+        a.click("#startBtn")
+        expect(b.locator("#board")).to_be_visible()
+        assert overflow(a) <= 0 and overflow(b) <= 0
+        a.locator("#die:not([disabled])").tap()
+        expect(b.locator("#turnText")).to_have_text("Your turn (Yellow)")
+        b.wait_for_function("window.__buzz.length > 0 && window.__tones > 0")
+        assert a.evaluate("window.__tones") > 0
+
+        # Muting stops new sounds and vibration, and survives a reload.
+        b.click("#soundBtn")
+        b.click("#vibrateBtn")
+        b.reload()
+        expect(b.locator("#soundBtn")).to_have_attribute("aria-pressed", "false")
+        b.locator("#die:not([disabled])").tap()
+        expect(a.locator("#turnText")).to_have_text("Your turn (Red)")
+        b.wait_for_timeout(1500)
+        assert b.evaluate("[window.__tones, window.__buzz.length]") == [0, 0]
+        b.screenshot(path=SHOTS / "09-sound-buttons.png")
+        browser.close()
+    assert not errors, errors
+
+
 def test_connection_drop_recovers_without_reload(server, monkeypatch):
     url, _ = server
     monkeypatch.setattr("app.rooms.secrets.randbelow", lambda n: 0)   # a 1 passes the turn

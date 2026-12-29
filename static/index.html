@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#141a33">
   <title>Ludo with Friends</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
-  <link rel="stylesheet" href="/static/style.css?v=1.3.0">
+  <link rel="stylesheet" href="/static/style.css?v=1.4.0">
 </head>
 <body>
   <div id="banner" class="banner" hidden role="status"></div>
@@ -96,6 +96,8 @@
     <header class="bar">
       <span>Room <b id="gameCode"></b> <span id="ogBadge" class="badge" hidden>OG Mode</span></span>
       <span class="row">
+        <button id="soundBtn" class="btn small icon"></button>
+        <button id="vibrateBtn" class="btn small icon" hidden></button>
         <button id="gameCopy" class="btn small">Copy link</button>
         <button id="leaveGame" class="btn small">Leave</button>
       </span>
@@ -133,7 +135,8 @@
     </div>
   </div>
 
-  <script src="/static/board.js?v=1.3.0"></script>
-  <script src="/static/app.js?v=1.3.0"></script>
+  <script src="/static/sound.js?v=1.4.0"></script>
+  <script src="/static/board.js?v=1.4.0"></script>
+  <script src="/static/app.js?v=1.4.0"></script>
 </body>
 </html>

@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-30
+### Added
+- Sound effects for dice, token steps, captures, reaching home, your turn and winning.
+- Vibration on supported phones for your turn, captures, reaching home and winning.
+- Buttons to switch sound and vibration off, remembered on each device.
+
 ## [1.3.0] - 2026-12-30
 ### Changed
 - Each player sees the board turned so their own court is at the bottom left.

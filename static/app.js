@@ -170,7 +170,7 @@
         $("die").classList.remove("ready");
         $("die").disabled = true;
         paint();
-        if (animate) await tumble(ev.value); else face(ev.value);
+        if (animate) { LudoSound.play("roll"); await tumble(ev.value); } else face(ev.value);
         setText("turnText", `${nameOf(ev.color)} rolled ${ev.value}`);
       } else if (ev.type === "move") {
         const group = [ev.token];
@@ -184,10 +184,15 @@
           const steps = [];
           if (ev.from < 0) steps.push(0);
           else for (let p = ev.from + 1; p <= ev.to; p++) steps.push(p);
-          for (const p of steps) { put(p); paint(); await sleep(150); }
+          for (const p of steps) { put(p); paint(); LudoSound.play("step"); await sleep(150); }
         } else put(ev.to);
       } else if (ev.type === "capture") {
         toast(`💥 ${nameOf(ev.by)} captured ${nameOf(ev.color)}'s token!`);
+        if (animate) {
+          LudoSound.play("capture");
+          if (ev.color === me().color) LudoSound.buzz("captured");
+          else if (ev.by === me().color) LudoSound.buzz("capture");
+        }
         board.setReturning(ev.color, ev.token, true);
         shown[ev.color][ev.token] = -1;
         paint();
@@ -195,14 +200,17 @@
         board.setReturning(ev.color, ev.token, false);
       } else if (ev.type === "home") {
         toast(`🏠 ${nameOf(ev.color)} got a token home`);
+        if (animate) { LudoSound.play("home"); if (ev.color === me().color) LudoSound.buzz("home"); }
       } else if (ev.type === "forfeit") {
         toast(`Three sixes in a row! ${nameOf(ev.color)} loses the turn.`);
-        if (animate) await sleep(700);
+        if (animate) { LudoSound.play("nope"); await sleep(700); }
       } else if (ev.type === "nomove") {
         toast(`${nameOf(ev.color)}: no move with ${ev.value}${ev.value === 6 ? ", roll again" : ""}`);
-        if (animate) await sleep(700);
+        if (animate) { LudoSound.play("nope"); await sleep(700); }
       } else if (ev.type === "win") {
         modalDismissed = false;
+        LudoSound.play("win");
+        if (ev.colors.includes(me().color)) LudoSound.buzz("win");
       }
     }
     shown = copy(game.tokens);
@@ -211,6 +219,11 @@
     if (animate && roller && roller.color !== game.turn && game.phase === "roll" &&
         !msg.events.some((e) => e.type === "nomove" || e.type === "forfeit")) await sleep(500);
     render();
+    // Tell the player when the dice has just arrived (not after their own bonus roll).
+    const wasMine = !fresh && prev?.room.game && prev.room.game.turn === me().color;
+    const isMine = game.phase === "roll" && game.turn === me().color;
+    const started = msg.events.some((e) => e.type === "start");
+    if (isMine && (started || (!wasMine && msg.events.length))) { LudoSound.play("turn"); LudoSound.buzz("turn"); }
     document.body.dataset.version = msg.version;   // lets tests wait for the screen
   }
 
@@ -525,6 +538,20 @@
   $("name").onkeydown = (e) => {
     if (e.key === "Enter") ($("inviteBox").hidden ? $("create") : $("joinInvite")).click();
   };
+  function showToggle(id, kind, icons, label) {
+    const button = $(id), on = LudoSound.isOn(kind);
+    button.textContent = icons[on ? 0 : 1];
+    button.title = `${label} ${on ? "on" : "off"}`;
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-pressed", on);
+  }
+  const showSound = () => showToggle("soundBtn", "sound", ["🔊", "🔇"], "Sound");
+  const showVibrate = () => showToggle("vibrateBtn", "vibrate", ["📳", "📴"], "Vibration");
+  showSound(); showVibrate();
+  // Only offer vibration on touch devices whose browser supports it.
+  $("vibrateBtn").hidden = !(LudoSound.canVibrate && matchMedia("(pointer: coarse)").matches);
+  $("soundBtn").onclick = () => { LudoSound.toggle("sound"); showSound(); };
+  $("vibrateBtn").onclick = () => { LudoSound.toggle("vibrate"); showVibrate(); };
   $("copy").onclick = $("gameCopy").onclick = copyLink;
   $("invite").onfocus = (e) => e.target.select();
   if (navigator.share) {
