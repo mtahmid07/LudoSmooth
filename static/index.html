@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141a33">
+  <title>Ludo with Friends</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div id="banner" class="banner" hidden role="status"></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <!-- Landing / join -->
+  <main id="home" class="screen center" hidden>
+    <div class="logo"><span class="c-red"></span><span class="c-green"></span><span class="c-blue"></span><span class="c-yellow"></span></div>
+    <h1>Ludo with Friends</h1>
+    <p class="muted" id="homeSub">Play online. No account, nothing to install.</p>
+    <div class="card">
+      <label for="name">Your name</label>
+      <input id="name" maxlength="16" autocomplete="nickname" placeholder="e.g. Rafi">
+      <div id="inviteBox" hidden>
+        <button id="joinInvite" class="btn primary wide">Join room <b id="inviteCode"></b></button>
+        <button id="notThis" class="btn link">Create or join a different room</button>
+      </div>
+      <div id="createBox">
+        <label>Game mode</label>
+        <div class="seg" id="modeSeg">
+          <button data-mode="2">2 players</button>
+          <button data-mode="3">3 players</button>
+          <button data-mode="4" class="on">4 players</button>
+          <button data-mode="team">2 vs 2</button>
+        </div>
+        <button id="create" class="btn primary wide">Create Room</button>
+        <div class="or"><span>or join with a code</span></div>
+        <form id="joinForm" class="row">
+          <input id="code" maxlength="6" placeholder="ROOM CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Room code">
+          <button class="btn">Join Room</button>
+        </form>
+      </div>
+    </div>
+    <details class="rules">
+      <summary>Rules used in this game</summary>
+      <ul id="rulesList"></ul>
+    </details>
+  </main>
+
+  <!-- Lobby -->
+  <main id="lobby" class="screen center" hidden>
+    <h2>Room <span id="lobbyCode" class="code"></span></h2>
+    <div class="card">
+      <label>Invite your friends with this link</label>
+      <div class="row">
+        <input id="invite" readonly aria-label="Invitation link">
+        <button id="copy" class="btn">Copy</button>
+        <button id="share" class="btn" hidden>Share</button>
+      </div>
+    </div>
+    <div class="card">
+      <ul id="seats" class="seats"></ul>
+      <label>Your colour <span id="teamHint" class="muted"></span></label>
+      <div id="colorPick" class="colors"></div>
+    </div>
+    <div class="card" id="settings">
+      <label>Game mode</label>
+      <div class="seg" id="lobbyMode">
+        <button data-mode="2">2 players</button>
+        <button data-mode="3">3 players</button>
+        <button data-mode="4">4 players</button>
+        <button data-mode="team">2 vs 2</button>
+      </div>
+      <label class="check"><input type="checkbox" id="optBlock"> Blockades (two tokens block the path)</label>
+      <label class="check"><input type="checkbox" id="optBonus"> Bonus roll for a capture or reaching home</label>
+    </div>
+    <p id="lobbyStatus" class="muted"></p>
+    <button id="startBtn" class="btn primary wide">Start Game</button>
+    <button id="readyBtn" class="btn primary wide">I'm ready</button>
+    <button id="leaveLobby" class="btn link">Leave room</button>
+  </main>
+
+  <!-- Game -->
+  <main id="game" class="screen" hidden>
+    <header class="bar">
+      <span>Room <b id="gameCode"></b></span>
+      <span class="row">
+        <button id="gameCopy" class="btn small">Copy link</button>
+        <button id="leaveGame" class="btn small">Leave</button>
+      </span>
+    </header>
+    <div class="table">
+      <div class="board-wrap"><svg id="board" viewBox="0 0 15 15" aria-label="Ludo board"></svg></div>
+      <aside class="side">
+        <ul id="players" class="players"></ul>
+        <div class="controls" id="controls">
+          <button id="die" class="die" aria-label="Roll the dice"></button>
+          <div class="info">
+            <div id="turnText" class="turn"></div>
+            <div id="hint" class="muted"></div>
+            <div class="row">
+              <button id="nudge" class="btn small" hidden>Play turn for them</button>
+              <button id="results" class="btn small" hidden>Results</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="modal" class="modal" hidden>
+    <div class="card pop">
+      <div class="trophy">🏆</div>
+      <h2 id="winTitle"></h2>
+      <ol id="ranking"></ol>
+      <p id="winNote" class="muted"></p>
+      <button id="again" class="btn primary wide">Play Again</button>
+      <button id="toLobby" class="btn wide">Back to lobby</button>
+      <button id="closeModal" class="btn link">View board</button>
+    </div>
+  </div>
+
+  <script src="/static/board.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

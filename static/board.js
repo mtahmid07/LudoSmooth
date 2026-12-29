@@ -1,0 +1,147 @@
+"use strict";
+/* SVG Ludo board on a 15x15 grid. Drawing only - rules live on the server. */
+const LudoBoard = (() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const FILL = { red: "#e5484d", green: "#26a269", yellow: "#eeb01f", blue: "#3478e5" };
+  const START = { red: 0, green: 13, yellow: 26, blue: 39 };
+  const YARD_ORIGIN = { red: [0, 0], green: [9, 0], yellow: [9, 9], blue: [0, 9] };
+  const YARD_SPOTS = [[2, 2], [4, 2], [2, 4], [4, 4]];
+  const HOME_CENTRE = { red: [6.55, 7.5], green: [7.5, 6.55], yellow: [8.45, 7.5], blue: [7.5, 8.45] };
+  const STARS = [8, 21, 34, 47];
+
+  // 52 shared squares, clockwise, index 0 = red's start square.
+  const TRACK = [];
+  const run = (x, y, dx, dy, n) => { for (let i = 0; i < n; i++) TRACK.push([x + dx * i, y + dy * i]); };
+  run(1, 6, 1, 0, 5); run(6, 5, 0, -1, 6); run(7, 0, 1, 0, 1); run(8, 0, 0, 1, 6);
+  run(9, 6, 1, 0, 6); run(14, 7, 0, 1, 1); run(14, 8, -1, 0, 6); run(8, 9, 0, 1, 6);
+  run(7, 14, -1, 0, 1); run(6, 14, 0, -1, 6); run(5, 8, -1, 0, 6); run(0, 7, 0, -1, 1);
+  run(0, 6, 1, 0, 1);
+
+  const homeCell = (color, k) => ({
+    red: [1 + k, 7], green: [7, 1 + k], yellow: [13 - k, 7], blue: [7, 13 - k],
+  })[color];
+
+  /** Centre point of a token at a given progress (-1 yard .. 56 home). */
+  function point(color, index, progress) {
+    if (progress < 0) {
+      const [ox, oy] = YARD_ORIGIN[color], [sx, sy] = YARD_SPOTS[index];
+      return [ox + sx, oy + sy];
+    }
+    if (progress >= 56) return HOME_CENTRE[color];
+    const [x, y] = progress <= 50 ? TRACK[(START[color] + progress) % 52] : homeCell(color, progress - 51);
+    return [x + 0.5, y + 0.5];
+  }
+
+  function el(parent, tag, attrs, text) {
+    const node = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (text !== undefined) node.textContent = text;
+    parent.appendChild(node);
+    return node;
+  }
+
+  function create(svg, onPick) {
+    svg.textContent = "";
+    const rect = (x, y, w, h, fill, extra = {}) =>
+      el(svg, "rect", { x, y, width: w, height: h, fill, stroke: "#39405f", "stroke-width": 0.035, ...extra });
+    const star = (cx, cy, fill) => el(svg, "text", {
+      x: cx, y: cy + 0.02, "font-size": 0.85, "text-anchor": "middle", "dominant-baseline": "central", fill,
+    }, "★");
+
+    TRACK.forEach(([x, y], i) => {
+      const owner = Object.keys(START).find((c) => START[c] === i);
+      rect(x, y, 1, 1, owner ? FILL[owner] : "#fff");
+      if (owner) star(x + 0.5, y + 0.5, "#fff");
+      if (STARS.includes(i)) star(x + 0.5, y + 0.5, "#8a91ad");
+    });
+
+    const names = {};
+    for (const [color, [x, y]] of Object.entries(YARD_ORIGIN)) {
+      for (let k = 0; k < 5; k++) { const [hx, hy] = homeCell(color, k); rect(hx, hy, 1, 1, FILL[color]); }
+      rect(x, y, 6, 6, FILL[color]);
+      rect(x + 0.8, y + 0.8, 4.4, 4.4, "#fff", { rx: 0.5 });
+      for (const [sx, sy] of YARD_SPOTS) {
+        el(svg, "circle", { cx: x + sx, cy: y + sy, r: 0.62, fill: FILL[color], opacity: 0.25 });
+      }
+      names[color] = el(svg, "text", {
+        x: x + 3, y: y + (y ? 5.6 : 0.42), "font-size": 0.52, "font-weight": 700,
+        "text-anchor": "middle", "dominant-baseline": "central", fill: color === "yellow" ? "#2b2100" : "#fff",
+      });
+    }
+    const centre = { red: "6,6 7.5,7.5 6,9", green: "6,6 9,6 7.5,7.5", yellow: "9,6 9,9 7.5,7.5", blue: "6,9 7.5,7.5 9,9" };
+    for (const [color, points] of Object.entries(centre)) {
+      el(svg, "polygon", { points, fill: FILL[color], stroke: "#fff", "stroke-width": 0.05 });
+    }
+
+    const layer = el(svg, "g", {});
+    const tokens = {};
+    for (const color of Object.keys(FILL)) {
+      tokens[color] = [0, 1, 2, 3].map((index) => {
+        const g = el(layer, "g", { class: "token", "data-color": color, "data-index": index });
+        const body = el(g, "g", {});
+        el(body, "circle", { class: "hit", r: 0.6 });
+        el(body, "ellipse", { cy: 0.2, rx: 0.37, ry: 0.2, fill: "#0004" });
+        el(body, "circle", { r: 0.37, fill: FILL[color], stroke: "#fff", "stroke-width": 0.11 });
+        el(body, "circle", { r: 0.43, fill: "none", stroke: "#222a", "stroke-width": 0.035 });
+        el(body, "circle", { r: 0.14, fill: "#fff9" });
+        el(body, "circle", { class: "halo", r: 0.52 });
+        const pick = () => { if (g.classList.contains("movable")) onPick(index); };
+        g.addEventListener("click", pick);
+        g.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); }
+        });
+        return { g, body };
+      });
+    }
+
+    /** positions: {color: [progress x4]}. Tokens sharing a square are fanned out. */
+    function draw(positions, movable = { color: null, list: [] }) {
+      const stacks = new Map();
+      for (const color of Object.keys(FILL)) {
+        tokens[color].forEach((t, i) => {
+          if (!positions[color]) { t.g.style.display = "none"; return; }
+          t.g.style.display = "";
+          const p = point(color, i, positions[color][i]);
+          const key = p.join(",");
+          if (!stacks.has(key)) stacks.set(key, []);
+          stacks.get(key).push({ t, color, i, p });
+        });
+      }
+      const onTop = [];
+      for (const stack of stacks.values()) {
+        const n = stack.length;
+        const cols = n <= 1 ? 1 : n <= 4 ? 2 : 3;
+        const rows = Math.ceil(n / cols);
+        const scale = n <= 1 ? 1 : n <= 4 ? 0.62 : 0.46;
+        stack.forEach(({ t, color, i, p }, k) => {
+          const x = p[0] + ((k % cols) - (cols - 1) / 2) * 0.42 * (n > 4 ? 0.8 : 1);
+          const y = p[1] + (Math.floor(k / cols) - (rows - 1) / 2) * 0.42 * (n > 4 ? 0.8 : 1);
+          t.g.style.transform = `translate(${x}px, ${y}px)`;
+          t.body.setAttribute("transform", `scale(${scale})`);
+          const can = movable.color === color && movable.list.includes(i);
+          t.g.classList.toggle("movable", can);
+          if (can) {
+            onTop.push(t.g);
+            t.g.setAttribute("tabindex", "0");
+            t.g.setAttribute("role", "button");
+            t.g.setAttribute("aria-label", `Move ${color} token ${i + 1}`);
+          } else {
+            for (const a of ["tabindex", "role", "aria-label"]) t.g.removeAttribute(a);
+          }
+        });
+      }
+      // Movable tokens go last so they receive the tap. Only re-append if needed.
+      if (onTop.some((g) => Array.from(layer.children).indexOf(g) < layer.children.length - onTop.length)) {
+        onTop.forEach((g) => layer.appendChild(g));
+      }
+    }
+
+    function labels(byColor) {
+      for (const [color, node] of Object.entries(names)) node.textContent = byColor[color] || "";
+    }
+    const setReturning = (color, i, on) => tokens[color][i].g.classList.toggle("back", on);
+    return { draw, labels, setReturning };
+  }
+
+  return { create, point, TRACK };
+})();

@@ -1,0 +1,224 @@
+"""Real-browser test: several players, desktop and emulated phones.
+
+    pip install playwright pytest && playwright install chromium
+    pytest e2e -q
+Screenshots are written to e2e/screenshots/.
+"""
+import socket
+import threading
+import time
+from pathlib import Path
+
+import pytest
+import uvicorn
+from playwright.sync_api import expect, sync_playwright
+
+from app.main import app, hub
+
+SHOTS = Path(__file__).parent / "screenshots"
+DEVICES = {
+    "desktop": dict(viewport={"width": 1366, "height": 768}),
+    "android": dict(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True, device_scale_factor=2),
+    "iphone": dict(viewport={"width": 390, "height": 664}, is_mobile=True, has_touch=True, device_scale_factor=2),
+    "landscape": dict(viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True),
+}
+
+
+@pytest.fixture(scope="module")
+def server():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    srv = uvicorn.Server(uvicorn.Config(app, port=port, log_level="warning"))
+    thread = threading.Thread(target=srv.run, daemon=True)
+    thread.start()
+    while not srv.started:
+        time.sleep(0.05)
+    yield f"http://127.0.0.1:{port}", srv
+    srv.should_exit = True
+    thread.join(5)
+
+
+def positions(page):
+    """Where every visible token is drawn, as this player sees it."""
+    return page.eval_on_selector_all(
+        "#board .token",
+        "els => els.filter(e => e.style.display !== 'none')"
+        ".map(e => e.dataset.color + e.dataset.index + '@' + e.style.transform).sort()",
+    )
+
+
+def assert_in_sync(pages, room):
+    deadline = time.time() + 8
+    while True:
+        views = [positions(p) for p in pages]
+        if all(v == views[0] for v in views):
+            return
+        assert time.time() < deadline, "browsers disagree"
+        time.sleep(0.2)
+
+
+def overflow(page):
+    return page.evaluate("document.documentElement.scrollWidth - innerWidth")
+
+
+def test_four_browsers_play_together(server):
+    url, _ = server
+    SHOTS.mkdir(exist_ok=True)
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        pages = {}
+        for name, options in DEVICES.items():
+            context = browser.new_context(**options)
+            page = context.new_page()
+            page.on("pageerror", lambda e, n=name: errors.append(f"{n}: {e}"))
+            page.on("console", lambda m, n=name: m.type == "error" and errors.append(f"{n}: {m.text}"))
+            pages[name] = page
+        host = pages["desktop"]
+        players = list(pages.values())
+
+        host.goto(url)
+        host.screenshot(path=SHOTS / "01-home.png")
+        host.fill("#name", "Rafi")
+        host.click("#create")
+        expect(host.locator("#lobby")).to_be_visible()
+        link = host.input_value("#invite")
+        code = link.split("room=")[1]
+
+        for name, friend in (("android", "Nila"), ("iphone", "<b>Sam</b>"), ("landscape", "Tanim")):
+            page = pages[name]
+            page.goto(link)
+            expect(page.locator("#inviteCode")).to_have_text(code)
+            page.fill("#name", friend)
+            page.click("#joinInvite")
+            expect(page.locator("#readyBtn")).to_be_visible()
+        expect(host.locator("#startBtn")).to_be_disabled()
+        for page in players[1:]:
+            page.click("#readyBtn")
+        expect(host.locator("#startBtn")).to_be_enabled()
+        host.screenshot(path=SHOTS / "02-lobby-desktop.png")
+        pages["android"].screenshot(path=SHOTS / "03-lobby-phone.png", full_page=True)
+        host.click("#startBtn")
+        for page in players:
+            expect(page.locator("#board")).to_be_visible()
+            assert overflow(page) <= 0, "page scrolls sideways"
+
+        room = hub.rooms[code]
+        by_color = {p.color: pages[n] for p, n in zip(room.players, DEVICES)}
+
+        def play(actions):
+            done = 0
+            deadline = time.time() + 150
+            while done < actions:
+                assert time.time() < deadline, "game stalled"
+                game = room.game
+                page = by_color[game.turn]
+                version = room.version
+                expect(page.locator("body")).to_have_attribute("data-version", str(version))
+                if game.phase == "roll":
+                    page.locator("#die:not([disabled])").click()
+                else:
+                    index = game.legal_moves()[0]
+                    page.locator(f'.token.movable[data-index="{index}"]').click(force=True)
+                for _ in range(100):
+                    if room.version > version:
+                        break
+                    host.wait_for_timeout(50)
+                assert room.version > version, "click had no effect"
+                done += 1
+
+        play(25)
+        assert_in_sync(players, room)
+
+        # Put tokens on the board (server side) and watch a capture and a move choice.
+        def set_board(tokens, turn):
+            for color, t in tokens.items():
+                room.game.tokens[color] = list(t)
+            room.game.turn, room.game.phase, room.game.sixes = turn, "roll", 0
+
+        set_board({"red": [3, 20, 56, -1], "green": [44, 8, -1, -1],
+                   "yellow": [30, 51, 53, -1], "blue": [12, 2, -1, -1]}, "red")
+        for page in players:          # reload restores the official state
+            page.reload()
+            expect(page.locator("#board")).to_be_visible()
+        assert_in_sync(players, room)
+        play(12)
+        assert_in_sync(players, room)
+        for name, page in pages.items():
+            page.wait_for_timeout(1500)
+            page.screenshot(path=SHOTS / f"04-game-{name}.png")
+            assert overflow(page) <= 0
+        for name in ("android", "iphone", "desktop", "landscape"):
+            box = pages[name].locator("#die").bounding_box()
+            assert box["y"] + box["height"] <= DEVICES[name]["viewport"]["height"], f"{name}: dice off screen"
+
+        # A player closes the tab and comes back through the same link.
+        phone = pages["android"]
+        context = phone.context
+        phone.close()
+        expect(host.locator("#players")).to_contain_text("offline")
+        again = context.new_page()
+        again.goto(link)
+        expect(again.locator("#board")).to_be_visible()
+        expect(host.locator("#players")).not_to_contain_text("offline")
+        for color, page in by_color.items():
+            if page is phone:
+                by_color[color] = again
+        pages["android"] = again
+        players = list(pages.values())
+        assert_in_sync(players, room)
+
+        # Finish: red needs one exact roll of 1.
+        set_board({"red": [56, 56, 56, 55]}, "red")
+        room.game.dice, room.game.phase = 1, "move"
+        for page in players:
+            page.reload()
+            expect(page.locator("#board")).to_be_visible()
+        host.locator('.token.movable[data-index="3"]').click(force=True)
+        expect(host.locator("#winTitle")).to_contain_text("You win")
+        expect(again.locator("#winTitle")).to_contain_text("Rafi wins")
+        host.wait_for_timeout(3000)
+        host.screenshot(path=SHOTS / "05-winner.png")
+        host.click("#again")
+        for page in players:
+            expect(page.locator("#modal")).to_be_hidden()
+        assert all(p == -1 for t in room.game.tokens.values() for p in t)
+        browser.close()
+    assert not errors, errors
+
+
+def test_connection_drop_recovers_without_reload(server):
+    url, _ = server
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        a = browser.new_context().new_page()
+        b = browser.new_context().new_page()
+        a.goto(url)
+        a.fill("#name", "A")
+        a.click('[data-mode="2"]')
+        a.click("#create")
+        expect(a.locator("#lobby")).to_be_visible()
+        code = a.input_value("#invite").split("room=")[1]
+        b.goto(url)
+        b.fill("#name", "B")
+        b.fill("#code", code.lower())
+        b.click("#joinForm button")
+        b.click("#readyBtn")
+        a.click("#startBtn")
+        expect(b.locator("#board")).to_be_visible()
+        # The server drops B's socket; the page must reconnect by itself.
+        player = hub.rooms[code].players[1]
+        old = player.conn
+        app_loop_close(old)
+        a.wait_for_timeout(2500)
+        assert player.conn is not None and player.conn is not old
+        a.click("#die")
+        expect(b.locator("#turnText")).to_have_text("Your turn (Yellow)", timeout=8000)
+        browser.close()
+
+
+def app_loop_close(conn):
+    """Close a server connection from the test thread."""
+    loop = conn.writer.get_loop()
+    loop.call_soon_threadsafe(conn.close)
