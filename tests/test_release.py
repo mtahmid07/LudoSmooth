@@ -20,4 +20,4 @@ def test_changelog_describes_the_current_version():
 
 def test_web_assets_carry_the_current_version():
     page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    assert re.findall(r"/static/[\w.]+\?v=([\d.]+)", page) == [__version__] * 5
+    assert re.findall(r"/static/[\w.]+\?v=([\d.]+)", page) == [__version__] * 6

@@ -11,6 +11,7 @@
 | `static/app.js` | Screens, connection, animation |
 | `static/board.js` | SVG board drawing |
 | `static/chat.js` | In-match chat |
+| `static/fx.js` | Celebration effects |
 | `static/sound.js` | Sound effects and vibration |
 
 ## Principles

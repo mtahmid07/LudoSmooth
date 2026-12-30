@@ -21,7 +21,7 @@ jobs:
           cache-dependency-path: requirements*.txt
       - run: pip install -r requirements-dev.txt
       - name: Check JavaScript syntax
-        run: node --check static/app.js && node --check static/board.js && node --check static/sound.js && node --check static/chat.js
+        run: node --check static/app.js && node --check static/board.js && node --check static/sound.js && node --check static/chat.js && node --check static/fx.js
       - name: Rule, server and release tests
         run: python -m pytest
       - name: Install browser

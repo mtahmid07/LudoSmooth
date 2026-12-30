@@ -382,6 +382,63 @@ def test_sounds_vibration_and_mute(server, monkeypatch):
     assert not errors, errors
 
 
+def test_home_burst_and_win_celebration(server, monkeypatch):
+    url, _ = server
+    monkeypatch.setattr("app.rooms.secrets.randbelow", lambda n: 0)   # always a 1
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        a = browser.new_context(**DEVICES["android"]).new_page()
+        b = browser.new_context(**DEVICES["iphone"]).new_page()
+        errors = []
+        for page in (a, b):
+            page.add_init_script(SPY)
+            page.on("pageerror", lambda e: errors.append(str(e)))
+        a.goto(url)
+        a.fill("#name", "A")
+        a.click('[data-mode="2"]')
+        a.click("#create")
+        expect(a.locator("#lobby")).to_be_visible()
+        link = a.input_value("#invite")
+        b.goto(link)
+        b.fill("#name", "B")
+        b.click("#joinInvite")
+        b.click("#readyBtn")
+        a.click("#startBtn")
+        expect(b.locator("#board")).to_be_visible()
+        room = hub.rooms[link.split("=")[1]]
+
+        def one_step_from_home(tokens):
+            room.game.tokens["red"] = tokens
+            room.game.turn, room.game.phase, room.game.sixes = "red", "roll", 0
+            a.reload()
+            expect(a.locator("#die:not([disabled])")).to_be_visible()
+            a.locator("#die").tap()
+
+        # A token gets home, but the game goes on: burst and vibration, no confetti.
+        one_step_from_home([55, -1, -1, -1])
+        for page in (a, b):
+            expect(page.locator(".fx-home")).to_have_count(1)
+            expect(page.locator(".confetti")).to_have_count(0)
+        assert [80, 50, 80, 50, 160] in a.evaluate("window.__buzz")
+        assert 70 in b.evaluate("window.__buzz")
+        a.wait_for_timeout(300)
+        a.screenshot(path=SHOTS / "15-home-burst.png")
+        expect(a.locator(".fx-home")).to_have_count(0)
+
+        # The last token gets home: confetti on every screen, which then clears.
+        one_step_from_home([56, 56, 56, 55])
+        for page in (a, b):
+            expect(page.locator(".confetti")).to_have_count(1)
+        expect(a.locator("#modal")).to_be_visible()
+        a.wait_for_timeout(700)
+        a.screenshot(path=SHOTS / "16-win.png")
+        a.click("#closeModal")       # the confetti never blocks taps
+        for page in (a, b):
+            expect(page.locator(".confetti")).to_have_count(0, timeout=8000)
+        browser.close()
+    assert not errors, errors
+
+
 def clear_of(page, one, other):
     a, b = page.locator(one).bounding_box(), page.locator(other).bounding_box()
     return (a["x"] + a["width"] <= b["x"] or b["x"] + b["width"] <= a["x"]

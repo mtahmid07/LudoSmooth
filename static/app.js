@@ -203,8 +203,16 @@
         if (animate) await sleep(600);
         board.setReturning(ev.color, ev.token, false);
       } else if (ev.type === "home") {
+        // A pair arriving together is celebrated once.
+        const before = msg.events[msg.events.indexOf(ev) - 1];
+        if (before?.type === "home" && before.color === ev.color) continue;
         toast(`🏠 ${nameOf(ev.color)} got a token home`);
-        if (animate) { LudoSound.play("home"); if (ev.color === me().color) LudoSound.buzz("home"); }
+        if (animate) {
+          LudoSound.play("home");
+          LudoSound.buzz(ev.color === me().color ? "home" : "otherHome");
+          board.burst(ev.color);
+          await sleep(1100);          // let it finish before the game moves on
+        }
       } else if (ev.type === "forfeit") {
         toast(`Three sixes in a row! ${nameOf(ev.color)} loses the turn.`);
         if (animate) { LudoSound.play("nope"); await sleep(700); }
@@ -214,6 +222,7 @@
       } else if (ev.type === "win") {
         modalDismissed = false;
         LudoSound.play("win");
+        LudoFx.confetti(ev.colors);
         if (ev.colors.includes(me().color)) LudoSound.buzz("win");
       }
     }

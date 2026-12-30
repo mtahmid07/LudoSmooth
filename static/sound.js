@@ -45,7 +45,7 @@ const LudoSound = (() => {
     nope: () => tone(220, 0, 0.22, 0.09, "sine", 150),
     win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.13, i === 5 ? 0.5 : 0.16, 0.15)),
   };
-  const BUZZ = { turn: 60, capture: [90, 60, 90], captured: [200, 80, 200], home: [40, 40, 40], win: [100, 60, 100, 60, 250] };
+  const BUZZ = { turn: 60, capture: [90, 60, 90], captured: [200, 80, 200], home: [80, 50, 80, 50, 160], otherHome: 70, win: [100, 60, 100, 60, 250] };
 
   function play(name) {
     if (silenced || !on.sound || !ctx || ctx.state !== "running" || document.hidden) return;

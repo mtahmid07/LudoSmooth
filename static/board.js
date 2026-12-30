@@ -190,7 +190,39 @@ const LudoBoard = (() => {
       for (const [color, node] of Object.entries(names)) node.textContent = byColor[color] || "";
     }
     const setReturning = (color, i, on) => tokens[color][i].g.classList.toggle("back", on);
-    return { draw, labels, setReturning, setView };
+    /** A token reached home: rings and stars burst from its triangle. */
+    function burst(color) {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const [x, y] = rotate(HOME_CENTRE[color], turns);
+      const g = el(svg, "g", { class: "fx-home", "pointer-events": "none", "aria-hidden": "true" });
+      const play = (node, frames, options) => node.animate(frames, { fill: "both", ...options });
+      const at = (dx = 0, dy = 0, scale = 1) => `translate(${x + dx}px, ${y + dy}px) scale(${scale})`;
+      [FILL[color], "#fff", FILL[color]].forEach((stroke, k) => {
+        const ring = el(g, "circle", { r: 1, fill: "none", stroke, "stroke-width": 0.16 });
+        play(ring, [{ transform: at(0, 0, 0.2), opacity: 1 }, { transform: at(0, 0, 3), opacity: 0 }],
+          { duration: 800, delay: k * 140, easing: "ease-out" });
+      });
+      const star = (size, fill) => el(g, "text", {
+        "font-size": size, "text-anchor": "middle", "dominant-baseline": "central",
+        fill, stroke: "#222a", "stroke-width": 0.04,
+      }, "★");
+      for (let i = 0; i < 12; i++) {
+        const angle = (i / 12) * 2 * Math.PI, far = i % 2 ? 2 : 3;
+        play(star(0.75, i % 2 ? "#ffd25a" : FILL[color]), [
+          { transform: at(0, 0, 0.3), opacity: 1 },
+          { transform: at(Math.cos(angle) * far, Math.sin(angle) * far, 1), opacity: 0 },
+        ], { duration: 1000, easing: "cubic-bezier(.2,.7,.4,1)" });
+      }
+      play(star(2.4, "#ffd25a"), [
+        { transform: at(0, 0, 0), opacity: 1 },
+        { transform: at(0, 0, 1.3), opacity: 1, offset: 0.35 },
+        { transform: at(0, 0, 1), opacity: 1, offset: 0.7 },
+        { transform: at(0, -1, 1), opacity: 0 },
+      ], { duration: 1200 });
+      setTimeout(() => g.remove(), 1300);
+    }
+
+    return { draw, labels, setReturning, setView, burst };
   }
 
   return { create, point, corner, TRACK };
