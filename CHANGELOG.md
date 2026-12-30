@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-30
+### Changed
+- The emoji button is now a clean white smiley icon on a pink-to-purple circle.
+
 ## [1.7.0] - 2026-12-30
 ### Added
 - A star burst and vibration when a token reaches home.
