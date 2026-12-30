@@ -209,7 +209,7 @@
         toast(`Three sixes in a row! ${nameOf(ev.color)} loses the turn.`);
         if (animate) { LudoSound.play("nope"); await sleep(700); }
       } else if (ev.type === "nomove") {
-        toast(`${nameOf(ev.color)}: no move with ${ev.value}${ev.value === 6 ? ", roll again" : ""}`);
+        toast(`${nameOf(ev.color)}: no move with ${ev.value}${ev.value === 6 ? ", so no extra roll" : ""}`);
         if (animate) { LudoSound.play("nope"); await sleep(700); }
       } else if (ev.type === "win") {
         modalDismissed = false;

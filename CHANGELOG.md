@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-30
+### Fixed
+- A 6 that no token can use (for example, when the last token needs 4 to get home) no longer gives another roll; the turn passes.
+
 ## [1.6.0] - 2026-12-30
 ### Added
 - Voice messages (up to 15 seconds).

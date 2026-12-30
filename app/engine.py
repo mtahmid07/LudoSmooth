@@ -157,10 +157,7 @@ class Game:
         self.phase = "move"
         if not self.options():
             events.append({"type": "nomove", "color": self.turn, "value": value})
-            if value == 6:
-                self.phase = "roll"
-            else:
-                self._next_turn()
+            self._next_turn()          # an unusable roll gives nothing, not even a 6
         return events
 
     def move(self, index: int, pair: bool = False) -> list[dict]:

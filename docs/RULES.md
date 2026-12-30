@@ -6,7 +6,7 @@
 
 ## Dice and movement
 - A 6 is needed to leave the yard.
-- A 6 gives another roll, even if no token can move.
+- A 6 gives another roll only if some token can use it. A 6 that no token can use is cancelled and the turn passes (for example, your last token is 4 squares from home).
 - Three 6s in a row: the third is cancelled and the turn ends. Earlier moves stay.
 - An exact number is needed to finish.
 - If any move is legal you must make one. If all legal moves are identical, the server makes it.

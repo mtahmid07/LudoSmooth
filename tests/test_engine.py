@@ -78,10 +78,21 @@ def test_six_counter_resets_on_other_number():
     assert g.turn == "green" and g.sixes == 0
 
 
-def test_six_with_no_legal_move_still_rolls_again():
+def test_unusable_six_is_cancelled_and_the_turn_passes():
     g = game()
-    place(g, "red", 53, HOME, HOME, HOME)
+    place(g, "red", HOME - 4, HOME, HOME, HOME)
+    events = g.roll(6)
+    assert types(events) == ["roll", "nomove"]
+    assert g.turn == "green" and g.phase == "roll" and g.sixes == 0
+    assert g.tokens["red"][0] == HOME - 4
+
+
+def test_six_still_rolls_again_when_another_token_can_use_it():
+    g = game()
+    place(g, "red", HOME - 4, YARD, HOME, HOME)
     g.roll(6)
+    assert g.legal_moves() == [1]
+    g.move(1)
     assert g.turn == "red" and g.phase == "roll"
 
 
