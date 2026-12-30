@@ -6,7 +6,7 @@ const LudoSound = (() => {
   const write = (key, on) => { try { localStorage.setItem(key, on ? "on" : "off"); } catch { /* ignore */ } };
   const on = { sound: read("ludo:sound"), vibrate: read("ludo:vibrate") };
   const canVibrate = typeof navigator.vibrate === "function";
-  let ctx = null;
+  let ctx = null, silenced = false;
 
   // Browsers only allow audio after the person has touched the page.
   function unlock() {
@@ -48,7 +48,7 @@ const LudoSound = (() => {
   const BUZZ = { turn: 60, capture: [90, 60, 90], captured: [200, 80, 200], home: [40, 40, 40], win: [100, 60, 100, 60, 250] };
 
   function play(name) {
-    if (!on.sound || !ctx || ctx.state !== "running" || document.hidden) return;
+    if (silenced || !on.sound || !ctx || ctx.state !== "running" || document.hidden) return;
     try { EFFECTS[name](); } catch { /* sound is optional */ }
   }
   function buzz(name) {
@@ -63,5 +63,7 @@ const LudoSound = (() => {
     return on[kind];
   }
 
-  return { play, buzz, toggle, canVibrate, isOn: (kind) => on[kind] };
+  const quiet = (value) => { silenced = value; };
+
+  return { play, buzz, quiet, toggle, canVibrate, isOn: (kind) => on[kind] };
 })();

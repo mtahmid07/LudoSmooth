@@ -91,20 +91,60 @@ input:focus-visible,button:focus-visible{outline:3px solid #8fb4ff;outline-offse
 @keyframes spin{to{transform:rotate(360deg)}}
 #game>.die{display:none}          /* before it has been given to a seat */
 
-/* chat */
-.chat-btn{margin-left:auto}
-.count{display:inline-block;min-width:18px;border-radius:999px;background:var(--red);color:#fff;font-size:.75rem;padding:0 5px}
-.chat{position:fixed;z-index:4;left:0;right:0;margin:0 auto;bottom:var(--keyboard,0px);width:min(480px,100%);max-height:min(62dvh,520px);display:flex;flex-direction:column;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:var(--panel);border:1px solid #ffffff33;border-radius:16px 16px 0 0;box-shadow:0 -10px 40px #000a}
-.chat header{display:flex;justify-content:space-between;align-items:center}
-#chatLog{list-style:none;margin:0;padding:0;flex:1;min-height:40px;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
-#chatLog li{align-self:flex-start;max-width:85%;background:#12182f;border-radius:10px;padding:4px 10px;border-left:4px solid var(--c);overflow-wrap:anywhere}
-#chatLog li.mine{align-self:flex-end;background:#323c6b}
-#chatLog b{font-size:.75rem;color:var(--muted);margin-right:6px}
-#chatLog .sticker{font-size:1.7rem}
-.stickers{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
-.stickers button{border:0;background:#12182f;border-radius:10px;padding:4px 0;font-size:1.45rem;cursor:pointer;min-width:0}
-.quick{display:flex;gap:6px;overflow-x:auto;flex:none;padding-bottom:2px}
-.quick button{flex:none;border:1px solid #ffffff22;background:#12182f;color:var(--text);border-radius:999px;padding:6px 12px;font:inherit;font-size:.85rem;cursor:pointer}
+/* chat and emoji buttons */
+.controls{display:flex;align-items:center;gap:10px}
+.status{flex:1;min-width:0}
+.fab{position:relative;flex:none;width:52px;height:52px;border-radius:50%;border:2px solid #ffffff55;font-size:1.6rem;line-height:1;padding:0;cursor:pointer;color:#fff;box-shadow:0 4px 0 #0006,0 6px 16px #0007}
+.fab:active{transform:translateY(3px);box-shadow:0 1px 0 #0006}
+.fab.left{background:linear-gradient(#ffd25a,#f08a1d)}
+.fab.right{background:linear-gradient(#6fa8ff,#5548d9)}
+.count{position:absolute;top:-6px;right:-6px;min-width:22px;line-height:22px;border-radius:999px;background:var(--red);color:#fff;font:800 .75rem system-ui,sans-serif;padding:0 5px;border:2px solid #fff;box-sizing:content-box}
+
+/* emoji pop-up (bottom left) */
+.emoji-pop{position:fixed;z-index:4;left:10px;bottom:calc(76px + env(safe-area-inset-bottom));padding:8px;border-radius:20px;background:linear-gradient(#34407af2,#1d2450f2);border:2px solid #ffffff33;box-shadow:0 10px 30px #000a;animation:pop .2s;transform-origin:bottom left}
+.stickers{display:grid;grid-template-columns:repeat(4,48px);gap:6px}
+.stickers button{border:0;background:#ffffff14;border-radius:14px;height:48px;font-size:1.7rem;cursor:pointer;padding:0}
+
+/* chat sheet (bottom right): short and see-through so the board stays in view */
+.chat{position:fixed;z-index:4;right:8px;left:8px;margin-left:auto;bottom:calc(var(--keyboard,0px) + 8px);max-width:360px;height:min(36dvh,300px);min-height:230px;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:20px;background:linear-gradient(#2c3670e6,#171d40f2);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:2px solid #7f9bff66;box-shadow:0 10px 36px #000a,inset 0 1px 0 #ffffff33;animation:rise .2s}
+@keyframes rise{from{transform:translateY(30px);opacity:0}}
+.chat header{display:flex;align-items:center;gap:8px}
+.chat header small{color:var(--muted);font-size:.7rem;flex:1}
+.chat header button,.reply-bar button{border:0;background:#ffffff18;color:var(--text);width:26px;height:26px;border-radius:50%;cursor:pointer;flex:none}
+#chatLog{list-style:none;margin:0;padding:0 2px;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;display:flex;flex-direction:column;gap:5px}
+#chatLog li{display:flex;align-items:center;gap:4px;align-self:flex-start;max-width:88%;flex:none;touch-action:pan-y;transition:transform .12s;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#chatLog li.mine{align-self:flex-end;flex-direction:row-reverse}
+#chatLog li.armed .msg{box-shadow:0 0 0 2px #ffd25a}
+.msg{min-width:0;background:#10163a;border-radius:4px 14px 14px 14px;padding:4px 10px;font-size:.9rem;overflow-wrap:anywhere}
+.msg>b{display:block;font-size:.7rem;color:var(--c);filter:brightness(1.4)}
+.mine .msg{background:linear-gradient(#4f7dee,#3f55c4);border-radius:14px 4px 14px 14px}
+.quote{display:block;width:100%;text-align:left;border:0;border-left:3px solid var(--c);border-radius:6px;background:#0004;color:var(--text);padding:2px 8px;margin:2px 0;font:inherit;font-size:.75rem;cursor:pointer;opacity:.9}
+.quote b{display:block;font-size:.7rem}
+.quote span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+.reply-btn{border:0;background:none;color:var(--muted);cursor:pointer;font-size:1rem;padding:2px 4px;flex:none;opacity:0}
+#chatLog li:hover .reply-btn,.reply-btn:focus-visible{opacity:1}
+@media (hover:none){.reply-btn{display:none}}
+.flash .msg{animation:flash 1s}
+@keyframes flash{30%{box-shadow:0 0 0 3px #ffd25a}}
+.voice{display:flex;align-items:center;gap:8px;border:0;background:none;color:inherit;font:inherit;padding:2px 0;cursor:pointer}
+.voice-icon{width:28px;height:28px;border-radius:50%;background:#fff;color:#26307a;display:grid;place-items:center;font-size:.7rem}
+.wave{display:flex;align-items:center;gap:2px;height:20px}
+.wave i{width:3px;border-radius:2px;background:currentColor;opacity:.75}
+.voice.playing .wave i{animation:beat .5s ease-in-out infinite}
+.voice.playing .wave i:nth-child(2n){animation-delay:.25s}
+.secs{font-size:.75rem}
+.quick{display:flex;gap:6px;overflow-x:auto;flex:none;scrollbar-width:none}
+.quick button{flex:none;border:1px solid #ffffff2a;background:#ffffff12;color:var(--text);border-radius:999px;padding:4px 11px;font:inherit;font-size:.8rem;cursor:pointer}
+.reply-bar{display:flex;align-items:center;gap:8px;background:#0005;border-left:3px solid #ffd25a;border-radius:8px;padding:3px 8px;flex:none;font-size:.75rem}
+.reply-bar div{flex:1;min-width:0}
+.reply-bar b,.reply-bar span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chatForm,.rec-bar{display:flex;gap:6px;align-items:center;flex:none}
+#chatForm input{flex:1;border-radius:999px;padding:7px 14px}
+.round{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:#ffffff1c;color:var(--text);font-size:1rem;cursor:pointer;padding:0}
+.round.send{background:linear-gradient(#6fa8ff,#5548d9)}
+.rec-bar span{flex:1;text-align:center;font-size:.85rem}
+.rec-bar i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
 .sticker{display:inline-block}
 .sticker.shake{animation:shake .5s ease-in-out infinite}
 .sticker.bounce{animation:bounce .8s ease-in-out infinite}
@@ -144,11 +184,13 @@ input:focus-visible,button:focus-visible{outline:3px solid #8fb4ff;outline-offse
 .toast{background:#fff;color:#1c2240;border-radius:999px;padding:9px 18px;font-weight:700;box-shadow:0 6px 20px #0006;max-width:92vw;animation:pop .25s}
 .banner{position:fixed;bottom:0;left:0;right:0;background:#b4531f;text-align:center;padding:8px;z-index:11;font-weight:600}
 
-/* On wide screens the chat is a side drawer that leaves the board in view. */
+/* Wide screens: the buttons sit in the bottom corners of the window. */
 @media (min-width:900px), (orientation:landscape) and (max-height:520px){
-  .chat{left:auto;right:8px;margin:0;bottom:8px;width:min(340px,44vw);max-height:calc(100dvh - 16px);border-radius:16px}
-  .chat #chatLog{min-height:0;height:260px}
-  .stickers{grid-template-columns:repeat(4,1fr)}
+  .controls .fab{position:fixed;z-index:3;bottom:calc(12px + env(safe-area-inset-bottom))}
+  .controls .fab.left{left:max(10px,env(safe-area-inset-left))}
+  .controls .fab.right{right:max(10px,env(safe-area-inset-right))}
+  .controls .fab.right .count{top:-6px}
+  .chat{left:auto;bottom:76px;width:330px;height:min(360px,calc(100dvh - 90px));min-height:0}
 }
 /* Wide screens and phones held sideways: seats sit beside their courts. */
 @media (min-width:900px), (orientation:landscape) and (max-height:520px){
@@ -164,6 +206,12 @@ input:focus-visible,button:focus-visible{outline:3px solid #8fb4ff;outline-offse
   .controls{align-self:center}
 }
 @media (orientation:landscape) and (max-height:520px){
+  .table{--side:clamp(120px,17vw,170px);--board:min(calc(100dvh - 76px),calc(100vw - 2*var(--side) - 140px))}
+  .controls .fab{width:42px;height:42px;font-size:1.3rem;bottom:8px}
+  .controls .fab.left{left:max(6px,env(safe-area-inset-left))}
+  .controls .fab.right{right:max(6px,env(safe-area-inset-right))}
+  .emoji-pop{bottom:58px}
+  .chat{bottom:8px;right:56px;height:calc(100dvh - 16px)}
   .bar{margin-bottom:4px}
   .screen#game{padding-top:4px;padding-bottom:4px}
   .seat{min-height:0;padding:4px}

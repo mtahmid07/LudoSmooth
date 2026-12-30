@@ -7,7 +7,7 @@ import logging
 import time
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -133,6 +133,12 @@ async def hand_over_host(room: Room, player: Player) -> None:
         hub.publish(room)
 
 
+def deliver(room: Room, message: dict) -> None:
+    for p in room.players:
+        if p.conn:
+            p.conn.send(message)
+
+
 def handle(conn: Connection, msg: dict) -> None:
     kind = msg.get("type")
     if kind == "ping":
@@ -174,10 +180,7 @@ def handle(conn: Connection, msg: dict) -> None:
         raise RoomError("Join a room first.", "no_room")
 
     if kind == "chat":            # sent on its own: no game state changes
-        message = room.chat(player, msg.get("kind"), msg.get("value"))
-        for p in room.players:
-            if p.conn:
-                p.conn.send(message)
+        deliver(room, room.chat(player, msg.get("kind"), msg.get("value"), msg.get("replyTo")))
         return
 
     events: list[dict] = []
@@ -217,6 +220,51 @@ def handle(conn: Connection, msg: dict) -> None:
     else:
         raise RoomError("Unknown request.")
     hub.publish(room, events)
+
+
+def seat_for(code: str, request: Request) -> tuple[Room, Player]:
+    """Voice requests carry the same secret seat token as reconnection."""
+    try:
+        room = hub.get(code)
+    except RoomError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    player = room.by_token(request.headers.get("x-seat-token", ""))
+    if not player or player.left:
+        raise HTTPException(403, "You are not in this room.")
+    return room, player
+
+
+def number(text: str | None) -> int:
+    return int(text) if text and text.isdigit() and len(text) < 10 else 0
+
+
+@app.post("/voice/{code}")
+async def upload_voice(code: str, request: Request):
+    room, player = seat_for(code, request)          # checked before reading the body
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > rooms.VOICE_MAX_BYTES:
+            raise HTTPException(413, "That recording is too long.")
+    mime = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    try:
+        message = room.voice_message(
+            player, mime, bytes(data), number(request.headers.get("x-duration")),
+            number(request.headers.get("x-reply-to")))
+    except RoomError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    hub.trim_voice()
+    deliver(room, message)
+    return {"ok": True}
+
+
+@app.get("/voice/{code}/{clip}")
+def download_voice(code: str, clip: int, request: Request):
+    room, _ = seat_for(code, request)
+    if clip not in room.voice:
+        raise HTTPException(404, "That voice message is no longer available.")
+    mime, data = room.voice[clip]
+    return Response(data, media_type=mime)
 
 
 @app.websocket("/ws")

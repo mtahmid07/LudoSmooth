@@ -6,6 +6,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -299,6 +300,58 @@ def test_chat_is_shared_cleaned_limited_and_kept(url):
         await back.send(type="rejoin", code=code, token=guest.welcome["token"])
         await back.until(lambda r: True)
         history = back.welcome["chat"]["history"]
-        assert [m["value"] for m in history[1:3]] == ["laugh", "Oops!"]
+        assert [m["value"] for m in history[1:3]] == ["Oops!", "Oops!"]
+        assert all(m["kind"] != "sticker" for m in history)
+
+    asyncio.run(run())
+
+
+def test_replies_and_voice_messages(url):
+    base = url.replace("ws://", "http://").removesuffix("/ws")
+
+    def http(path, token, data=None, **headers):
+        request = urllib.request.Request(base + path, data=data,
+                                         headers={"X-Seat-Token": token, **headers})
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status, response.read(), response.headers["content-type"]
+        except urllib.error.HTTPError as error:
+            return error.code, error.read(), None
+
+    async def run():
+        code, (host, guest) = await make_room(url, "2", 2)
+        await start([host, guest])
+
+        async def heard(client):
+            while True:
+                msg = await client.recv()
+                if msg["type"] == "chat":
+                    return msg
+
+        await host.send(type="chat", kind="text", value="your move")
+        first = await heard(guest)
+        await guest.send(type="chat", kind="text", value="wait", replyTo=first["id"],
+                         reply={"text": "forged"})
+        answer = await heard(guest)
+        assert answer["reply"]["text"] == "your move" and answer["reply"]["name"] == "P0"
+        await guest.send(type="chat", kind="text", value="x", replyTo=9999)
+        assert "reply" not in await heard(guest)
+
+        mine, theirs = guest.welcome["token"], host.welcome["token"]
+        audio = {"Content-Type": "audio/webm;codecs=opus", "X-Duration": "99",
+                 "X-Reply-To": str(first["id"])}
+        call = lambda *a, **k: asyncio.to_thread(http, *a, **k)
+        assert (await call(f"/voice/{code}", "forged", b"abc", **audio))[0] == 403
+        assert (await call("/voice/ZZZZZZ", mine, b"abc", **audio))[0] == 404
+        assert (await call(f"/voice/{code}", mine, b"x" * 500_000, **audio))[0] in (413, 0)
+        assert (await call(f"/voice/{code}", mine, b"abc", **{"Content-Type": "text/html"}))[0] == 400
+        assert (await call(f"/voice/{code}", mine, b"RIFFvoice", **audio))[0] == 200
+        note = await heard(host)
+        while note["kind"] != "voice":
+            note = await heard(host)
+        assert note["seconds"] == 15 and note["reply"]["id"] == first["id"]
+        status, body, mime = await call(f"/voice/{code}/{note['value']}", theirs)
+        assert (status, body, mime) == (200, b"RIFFvoice", "audio/webm")
+        assert (await call(f"/voice/{code}/{note['value']}", "forged"))[0] == 403
 
     asyncio.run(run())

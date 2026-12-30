@@ -11,7 +11,7 @@ Online multiplayer Ludo that runs in the browser. No account, nothing to install
 - Private rooms with invitation links
 - 2, 3 and 4 players, and 2 vs 2
 - Classic rules or OG Mode
-- In-match chat with stickers and quick messages
+- In-match chat with voice messages and replies, plus animated emojis
 - The server rolls the dice and checks every move
 - Reconnect to a running game; the server covers for absent players
 - Works on desktop and mobile layouts

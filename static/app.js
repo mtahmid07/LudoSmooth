@@ -601,7 +601,7 @@
   }
   listRules();
 
-  LudoChat.init(send);
+  LudoChat.init(send, toast);
 
   /* ---------- start ---------- */
   $("name").value = local.get("ludo:name") || "";

@@ -32,8 +32,10 @@ Client to server, by `type`:
 | `kick` | `playerId` (host) |
 | `roll` | none |
 | `move` | `token` (0-3), `pair` (OG Mode: move both stacked tokens) |
-| `chat` | `kind` (`text`, `quick`, `sticker`), `value` |
+| `chat` | `kind` (`text`, `quick`, `sticker`), `value`, `replyTo` |
 | `leave`, `ping` | none |
+
+Voice clips go over HTTP, authenticated by the `X-Seat-Token` header: `POST /voice/{code}` (raw audio, at most 400 KB) and `GET /voice/{code}/{clip}`. They are held in memory only, at most 10 per room, and vanish on restart.
 
 Server to client: `welcome`, `chat`, `state`, `error`, `pong`, `left`, `kicked`, `replaced`.
 

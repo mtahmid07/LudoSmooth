@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#141a33">
   <title>Ludo with Friends</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
-  <link rel="stylesheet" href="/static/style.css?v=1.5.0">
+  <link rel="stylesheet" href="/static/style.css?v=1.6.0">
 </head>
 <body>
   <div id="banner" class="banner" hidden role="status"></div>
@@ -106,25 +106,38 @@
       <div class="board-wrap"><svg id="board" viewBox="0 0 15 15" aria-label="Ludo board"></svg></div>
       <ul id="players" class="players"></ul>
       <div class="controls" id="controls">
-        <div id="turnText" class="turn"></div>
-        <div id="hint" class="muted"></div>
-        <div class="row">
-          <button id="nudge" class="btn small" hidden>Play turn for them</button>
-          <button id="results" class="btn small" hidden>Results</button>
-          <button id="chatBtn" class="btn small chat-btn">💬 Chat <span id="chatCount" class="count" hidden></span></button>
+        <button id="emojiBtn" class="fab left" aria-label="Emojis">😄</button>
+        <div class="status">
+          <div id="turnText" class="turn"></div>
+          <div id="hint" class="muted"></div>
+          <div class="row">
+            <button id="nudge" class="btn small" hidden>Play turn for them</button>
+            <button id="results" class="btn small" hidden>Results</button>
+          </div>
         </div>
+        <button id="chatBtn" class="fab right" aria-label="Chat">💬<span id="chatCount" class="count" hidden></span></button>
       </div>
     </div>
     <button id="die" class="die" aria-label="Roll the dice"></button>
+    <div id="emojiPanel" class="emoji-pop" hidden aria-label="Emojis"><div id="stickers" class="stickers"></div></div>
     <section id="chatPanel" class="chat" hidden aria-label="Chat">
-      <header><b>Chat</b><button id="chatClose" class="btn small" aria-label="Close chat">✕</button></header>
+      <header><b>Chat</b><small>swipe a message right to reply</small><button id="chatClose" aria-label="Close chat">✕</button></header>
       <ul id="chatLog" aria-live="polite"></ul>
-      <div id="stickers" class="stickers"></div>
       <div id="quick" class="quick"></div>
-      <form id="chatForm" class="row">
-        <input id="chatText" maxlength="120" placeholder="Type a message" autocomplete="off" enterkeyhint="send" aria-label="Message">
-        <button class="btn primary">Send</button>
+      <div id="replyBar" class="reply-bar" hidden>
+        <div><b id="replyName"></b><span id="replyText"></span></div>
+        <button id="replyCancel" type="button" aria-label="Cancel reply">✕</button>
+      </div>
+      <form id="chatForm">
+        <button id="micBtn" type="button" class="round" aria-label="Record a voice message">🎤</button>
+        <input id="chatText" maxlength="120" placeholder="Message…" autocomplete="off" enterkeyhint="send" aria-label="Message">
+        <button class="round send" aria-label="Send">➤</button>
       </form>
+      <div id="recBar" class="rec-bar" hidden>
+        <button id="recCancel" type="button" class="round" aria-label="Cancel recording">✕</button>
+        <span><i></i> Recording <b id="recTime">0:00</b> / 0:15</span>
+        <button id="recSend" type="button" class="round send" aria-label="Send voice message">➤</button>
+      </div>
     </section>
   </main>
 
@@ -146,9 +159,9 @@
     </div>
   </div>
 
-  <script src="/static/sound.js?v=1.5.0"></script>
-  <script src="/static/chat.js?v=1.5.0"></script>
-  <script src="/static/board.js?v=1.5.0"></script>
-  <script src="/static/app.js?v=1.5.0"></script>
+  <script src="/static/sound.js?v=1.6.0"></script>
+  <script src="/static/chat.js?v=1.6.0"></script>
+  <script src="/static/board.js?v=1.6.0"></script>
+  <script src="/static/app.js?v=1.6.0"></script>
 </body>
 </html>

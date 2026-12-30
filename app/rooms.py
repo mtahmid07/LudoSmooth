@@ -27,6 +27,11 @@ QUICK_TEXTS = ("Good luck!", "Nice move!", "Well played", "So close!",
 CHAT_MAX = 120            # characters in a typed message
 CHAT_HISTORY = 30
 CHAT_BURST, CHAT_WINDOW = 5, 8.0      # messages per player per seconds
+VOICE_TYPES = ("audio/webm", "audio/mp4", "audio/ogg", "audio/aac", "audio/mpeg")
+VOICE_MAX_BYTES = 400_000            # per clip (about 15 seconds)
+VOICE_MAX_SECONDS = 15
+VOICE_PER_ROOM = 10                   # older clips are dropped
+VOICE_TOTAL_BYTES = 40_000_000        # across all rooms, to protect server memory
 
 
 class RoomError(Exception):
@@ -69,6 +74,7 @@ class Room:
         self.players: list[Player] = []
         self.messages: list[dict] = []
         self.message_id = 0
+        self.voice: dict[int, tuple[str, bytes]] = {}
         self.host_id: str | None = None
         self.game: Game | None = None
         self.version = 0
@@ -270,9 +276,32 @@ class Room:
         return self.auto_step()
 
     # ---------- chat ----------
-    def chat(self, player: Player, kind, value) -> dict:
+    def _check_chat(self, player: Player) -> None:
         if not self.game:
             raise RoomError("Chat opens when the match starts.", "chat")
+        now = time.monotonic()
+        player.chat_times = [t for t in player.chat_times if now - t < CHAT_WINDOW]
+        if len(player.chat_times) >= CHAT_BURST:
+            raise RoomError("Slow down a little.", "chat")
+
+    def _post(self, player: Player, kind: str, value, reply_to=None, **extra) -> dict:
+        player.chat_times.append(time.monotonic())
+        self.message_id += 1
+        message = {"type": "chat", "id": self.message_id, "playerId": player.id,
+                   "name": player.name, "color": player.color, "kind": kind,
+                   "value": value, **extra}
+        if kind != "sticker":          # emoji pop up on the board; they are not chat history
+            # The quote is built here, so nobody can fake what another player said.
+            quoted = next((m for m in self.messages if m["id"] == reply_to), None)
+            if quoted:
+                text = "🎤 Voice message" if quoted["kind"] == "voice" else quoted["value"][:60]
+                message["reply"] = {"id": quoted["id"], "playerId": quoted["playerId"],
+                                    "name": quoted["name"], "color": quoted["color"], "text": text}
+            self.messages = (self.messages + [message])[-CHAT_HISTORY:]
+        return message
+
+    def chat(self, player: Player, kind, value, reply_to=None) -> dict:
+        self._check_chat(player)
         if not isinstance(value, str):
             raise RoomError("Invalid message.", "chat")
         if kind == "text":
@@ -284,16 +313,19 @@ class Room:
                 raise RoomError("The message is empty.", "chat")
         elif not (kind == "quick" and value in QUICK_TEXTS or kind == "sticker" and value in STICKERS):
             raise RoomError("Invalid message.", "chat")
-        now = time.monotonic()
-        player.chat_times = [t for t in player.chat_times if now - t < CHAT_WINDOW]
-        if len(player.chat_times) >= CHAT_BURST:
-            raise RoomError("Slow down a little.", "chat")
-        player.chat_times.append(now)
-        self.message_id += 1
-        message = {"type": "chat", "id": self.message_id, "playerId": player.id,
-                   "name": player.name, "color": player.color, "kind": kind, "value": value}
-        self.messages = (self.messages + [message])[-CHAT_HISTORY:]
-        return message
+        return self._post(player, kind, value, reply_to)
+
+    def voice_message(self, player: Player, mime: str, data: bytes, seconds: int,
+                      reply_to=None) -> dict:
+        self._check_chat(player)
+        if mime not in VOICE_TYPES or not 0 < len(data) <= VOICE_MAX_BYTES:
+            raise RoomError("That recording can't be sent.", "chat")
+        clip = self.message_id + 1
+        self.voice[clip] = (mime, data)
+        while len(self.voice) > VOICE_PER_ROOM:
+            del self.voice[min(self.voice)]
+        return self._post(player, "voice", clip, reply_to,
+                          seconds=max(1, min(VOICE_MAX_SECONDS, seconds)))
 
     def chat_info(self) -> dict:
         return {"stickers": STICKERS, "quick": QUICK_TEXTS, "history": self.messages}
@@ -363,6 +395,13 @@ class Hub:
                 if room.timer:
                     room.timer.cancel()
                 del self.rooms[code]
+
+    def trim_voice(self) -> None:
+        """Keep all stored clips under the memory budget, oldest rooms first."""
+        total = sum(len(d) for r in self.rooms.values() for _, d in r.voice.values())
+        for room in list(self.rooms.values()):
+            while room.voice and total > VOICE_TOTAL_BYTES:
+                total -= len(room.voice.pop(min(room.voice))[1])
 
     # ---------- broadcasting and timers ----------
     def publish(self, room: Room, events: list[dict] | None = None) -> None:

@@ -382,14 +382,33 @@ def test_sounds_vibration_and_mute(server, monkeypatch):
     assert not errors, errors
 
 
+def clear_of(page, one, other):
+    a, b = page.locator(one).bounding_box(), page.locator(other).bounding_box()
+    return (a["x"] + a["width"] <= b["x"] or b["x"] + b["width"] <= a["x"]
+            or a["y"] + a["height"] <= b["y"] or b["y"] + b["height"] <= a["y"])
+
+
+def swipe_right(page, selector):
+    """A real touch drag (CDP), so touch-action and scrolling behave as on a phone."""
+    box = page.locator(selector).bounding_box()
+    x, y = box["x"] + 20, box["y"] + box["height"] / 2
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for step in range(1, 9):
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + step * 11, "y": y}]})
+        page.wait_for_timeout(16)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+
 @pytest.mark.parametrize("device", list(DEVICES))
-def test_chat_between_two_players(server, device):
+def test_chat_emoji_reply_and_voice(server, device):
     url, _ = server
     SHOTS.mkdir(exist_ok=True)
     errors = []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        a = browser.new_context(**DEVICES[device]).new_page()
+        browser = pw.chromium.launch(args=["--use-fake-device-for-media-stream",
+                                           "--use-fake-ui-for-media-stream"])
+        a = browser.new_context(permissions=["microphone"], **DEVICES[device]).new_page()
         b = browser.new_context(**DEVICES["iphone"]).new_page()
         for page in (a, b):
             page.on("pageerror", lambda e: errors.append(str(e)))
@@ -404,39 +423,73 @@ def test_chat_between_two_players(server, device):
         b.click("#readyBtn")
         a.click("#startBtn")
         expect(b.locator("#board")).to_be_visible()
-        box = a.locator("#chatBtn").bounding_box()
-        assert box["y"] + box["height"] <= DEVICES[device]["viewport"]["height"], "chat button off screen"
-
-        a.click("#chatBtn")
-        expect(a.locator("#stickers button")).to_have_count(8)
-        a.click('#stickers [data-sticker="laugh"]')
-        expect(a.locator("#chatPanel")).to_be_hidden()
-        expect(b.locator(".seat[data-color=red] .bubble")).to_contain_text("😂")
-        expect(b.locator("#chatCount")).to_have_text("1")
-        b.screenshot(path=SHOTS / "10-chat-bubble.png")
-
-        b.click("#chatBtn")
-        expect(b.locator("#chatCount")).to_be_hidden()
-        b.click("#quick button >> text=Nice move!")
-        expect(a.locator(".seat[data-color=yellow] .bubble")).to_have_text("Nice move!")
-
-        a.click("#chatBtn")
-        a.fill("#chatText", "<img src=x onerror=alert(1)> hello")
-        a.press("#chatText", "Enter")
-        expect(a.locator("#chatText")).to_have_value("")
-        expect(a.locator("#chatLog li")).to_have_count(3)
-        expect(a.locator("#chatLog")).to_contain_text("<img src=x onerror=alert(1)> hello")
-        assert a.locator("#chatLog img").count() == 0
-        panel = a.locator("#chatPanel").bounding_box()
         size = DEVICES[device]["viewport"]
-        assert panel["y"] >= 0 and panel["y"] + panel["height"] <= size["height"] + 1
-        assert overflow(a) <= 0 and overflow(b) <= 0
-        a.screenshot(path=SHOTS / f"11-chat-{device}.png")
+        for button in ("#emojiBtn", "#chatBtn"):
+            box = a.locator(button).bounding_box()
+            assert box["x"] >= 0 and box["y"] + box["height"] <= size["height"], f"{button} off screen"
+            for other in ("#board", ".seat[data-corner=bl]"):
+                assert clear_of(a, button, other), f"{button} covers {other}"
+        left, right = (a.locator(s).bounding_box()["x"] for s in ("#emojiBtn", "#chatBtn"))
+        assert left < size["width"] / 2 < right
 
-        a.reload()                                    # messages are still there
+        # Emojis: their own pop-up, shown on the board, not in the chat.
+        a.click("#emojiBtn")
+        expect(a.locator("#stickers button")).to_have_count(8)
+        expect(a.locator("#chatPanel")).to_be_hidden()
+        a.wait_for_timeout(350)  # let the pop-in animation finish
+        assert clear_of(a, "#emojiPanel", "#emojiBtn"), "pop-up covers its button"
+        popup = a.locator("#emojiPanel").bounding_box()
+        assert popup["y"] >= 0 and popup["y"] + popup["height"] <= size["height"]
+        a.screenshot(path=SHOTS / f"12-emoji-{device}.png")
+        a.click('#stickers [data-sticker="laugh"]')
+        expect(a.locator("#emojiPanel")).to_be_hidden()
+        expect(b.locator(".seat[data-color=red] .bubble")).to_contain_text("😂")
+        expect(b.locator("#chatCount")).to_be_hidden()
+
+        a.click("#chatBtn")
+        a.fill("#chatText", "<img src=x onerror=alert(1)> your turn")
+        a.press("#chatText", "Enter")
+        expect(b.locator("#chatCount")).to_have_text("1")
+        b.click("#chatBtn")
+        assert b.locator("#chatLog img").count() == 0
+        panel = b.locator("#chatPanel").bounding_box()
+        assert panel["height"] <= 0.45 * DEVICES["iphone"]["viewport"]["height"]
+
+        # Swipe the opponent's message to reply to it.
+        swipe_right(b, "#chatLog li >> nth=0")
+        expect(b.locator("#replyName")).to_have_text("Replying to Rafi")
+        b.fill("#chatText", "one second")
+        b.press("#chatText", "Enter")
+        expect(b.locator("#replyBar")).to_be_hidden()
+        expect(a.locator("#chatLog .quote")).to_contain_text("your turn")
+
+        # Record and send a voice message (Chromium's fake microphone).
+        a.click("#micBtn")
+        expect(a.locator("#recBar")).to_be_visible()
+        a.wait_for_timeout(1500)
+        a.click("#recSend")
+        expect(b.locator("#chatLog .voice")).to_have_count(1)
+        b.click("#chatLog .voice")
+        expect(b.locator("#chatLog .voice")).to_have_class("voice playing")
+        expect(b.locator("#chatLog .voice")).to_have_class("voice", timeout=8000)   # played to the end
+
+        a.click("#micBtn")                                  # cancelling sends nothing
+        a.click("#recCancel")
+        expect(a.locator("#chatForm")).to_be_visible()
+        a.wait_for_timeout(500)
+        expect(b.locator("#chatLog .voice")).to_have_count(1)
+
+        box = a.locator("#chatPanel").bounding_box()
+        assert box["x"] >= 0 and box["y"] >= 0 and box["y"] + box["height"] <= size["height"] + 1
+        assert overflow(a) <= 0 and overflow(b) <= 0
+        b.screenshot(path=SHOTS / "13-chat-phone.png")
+        a.screenshot(path=SHOTS / f"14-chat-{device}.png")
+
+        a.reload()                                          # history survives, emojis excluded
         expect(a.locator("#board")).to_be_visible()
         a.click("#chatBtn")
         expect(a.locator("#chatLog li")).to_have_count(3)
+        expect(a.locator("#chatLog .voice")).to_have_count(1)
         browser.close()
     assert not errors, errors
 
